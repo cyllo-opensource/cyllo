@@ -5,12 +5,16 @@
              data-command-category="actions"
              t-att-style="
              !((!env.config.actionType &amp;&amp; env.config.viewType == 'list') || (env.config.actionType &amp;&amp; env.config.viewType == 'form'))
-				&amp;&amp; !(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report')
+				&amp;&amp; !(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report' || env?.searchModel?.resModel == 'mail.template')
              ? 'display: none !important;' : ''">
             <div class="o_control_panel_main d-flex flex-wrap flex-lg-nowrap justify-content-between align-items-lg-start gap-3 flex-grow-1">
 				<div class="o_control_panel_breadcrumbs d-flex align-items-center gap-1 order-0 h-lg-100">
-					<t t-if="(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report') and !props.isSearchView"
+					<t t-if="(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report' || env?.searchModel?.resModel == 'mail.template') and !props.isSearchView"
                        t-slot="control-panel-cy-form-cogs"/>
+					<button t-if="env.config.viewType === 'kanban' and env?.searchModel?.resModel === 'mail.template' and !props.isSearchView"
+                            class="btn btn-primary text-white cy-cp-new-record" t-on-click="handleCreateNewEmailTemplate">
+						<i class="ri-add-line me-1"/>New
+					</button>
 					<!-- This div is intentionally hidden. Do not remove it, as it's used to prevent style/layout issues. -->
                     <div class="o_control_panel_main_buttons d-flex gap-1 d-empty-none d-print-none" t-ref="mainButtons"
                          t-on-keydown="onMainButtonsKeydown" style="visibility: hidden;">
@@ -32,7 +36,7 @@
                             <t t-slot="control-panel-always-buttons"/>
 						</div>
 					</div>
-                    <t t-if="(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report') and !props.isSearchView">
+                    <t t-if="(env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report' || env?.searchModel?.resModel == 'mail.template') and !props.isSearchView">
 						<t t-if="env.config.noBreadcrumbs">
 							<section class="o_control_panel_breadcrumbs_actions d-contents">
 								<t t-slot="control-panel-additional-actions"/>
@@ -50,7 +54,7 @@
                     <!-- Spacer -->
 				</div>
                 <div t-if="(env.config.actionType &amp;&amp; env.config.viewType == 'form' || !env.config.actionType &amp;&amp; env.config.viewType == 'list'
-                		|| (env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report'))
+                		|| (env?.searchModel?.resModel == 'ir.model.access' || env?.searchModel?.resModel == 'ir.rule' || env?.searchModel?.resModel == 'ir.actions.report' || env?.searchModel?.resModel == 'mail.template'))
                         and !props.isSearchView"
                      class="o_control_panel_actions d-empty-none d-flex align-items-center justify-content-start justify-content-lg-around order-2 order-lg-1 w-100 w-lg-auto">
 					<t t-slot="layout-actions"/>
@@ -65,7 +69,7 @@
 				</div>
 			</div>
 		</div>
-        <div t-if="this.env.config.viewType === 'kanban' and !this.env.searchModel.context.kanban_preview_mode and !props.isSearchView and env?.searchModel?.resModel !== 'ir.actions.report'"
+        <div t-if="this.env.config.viewType === 'kanban' and !this.env.searchModel.context.kanban_preview_mode and !props.isSearchView and env?.searchModel?.resModel !== 'ir.actions.report' and env?.searchModel?.resModel !== 'mail.template'"
              class="p-3 d-flex">
 			<Dropdown class="'mx-2'" togglerClass="'btn btn-secondary'" showCaret="true">
 				<t t-set-slot="toggler">
@@ -79,12 +83,7 @@
 					</DropdownItem>
 				</t>
 			</Dropdown>
-            <button t-if="env?.searchModel?.resModel != 'ir.actions.report'" class="btn btn-primary mx-2" t-on-click="handleKanbanPreview"><i class="ri-eye-fill me-1"/>Preview</button>
-            <button t-if="env?.searchModel?.resModel === 'ir.actions.report'"
-                    class="btn btn-primary mx-2 text-white"
-                    t-on-click="handleCreateNewReport">
-                <i class="ri-add-line me-1"/>New
-            </button>
+            <button class="btn btn-primary mx-2" t-on-click="handleKanbanPreview"><i class="ri-eye-fill me-1"/>Preview</button>
 		</div>
 	</t>
 </templates>

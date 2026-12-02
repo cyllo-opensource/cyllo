@@ -12,6 +12,9 @@ patch(StudioWrapperMain.prototype,{
       ...this.state,
       isAI: false
     });
+    useBus(this.env.bus, "IS_AI", (event) => {
+      this.state.isAI = !!event.detail?.isAI;
+    });
   },
   get actionId() {
         const hashParams = new URLSearchParams(window.location.hash.slice(1));

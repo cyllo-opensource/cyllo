@@ -25,7 +25,7 @@ from odoo.tests.common import TransactionCase
 
 class TestSecurityP2(TransactionCase):
     """Phase-2 security tests: ACL entries for ir.cron, ir.actions.report, ir.attachment,
-    webhook.response.processor, and workflow.approval.trigger."""
+    and webhook.response.processor."""
 
     def setUp(self):
         super().setUp()
@@ -118,21 +118,6 @@ class TestSecurityP2(TransactionCase):
         # AbstractModel — no DB table, cannot search(). Verify via registry presence.
         self.assertIn('webhook.response.processor', self.env)
 
-    # ───────────────────── workflow.approval.trigger access ─────────────────────
-
-    def test_10_approval_trigger_model_accessible(self):
-        """workflow.approval.trigger model exists and all users can read it."""
-        results = self.env['workflow.approval.trigger'].search([], limit=1)
-        self.assertIsNotNone(results)
-
-    def test_11_approval_trigger_can_be_created(self):
-        """workflow.approval.trigger record can be created."""
-        trigger = self.env['workflow.approval.trigger'].create({
-            'name': 'P2 Test Approval Trigger',
-            'node_struct_id': False,
-        })
-        self.assertTrue(trigger.id)
-
     # ─────────── node.struct still admin-only (same as phase-1) ─────────────────
 
     def test_12_non_admin_cannot_create_node_struct(self):
@@ -152,7 +137,7 @@ class TestSecurityP2(TransactionCase):
     def test_14_work_auto_other_company_hidden(self):
         """work.auto from another company is hidden for a single-company user."""
         main_co = self.env.company
-        other_co = self.env['res.company'].create({'name': 'P2 Other Co'})
+        other_co = self.env['res.company'].search([('id', '!=', main_co.id)], limit=1) or self.env['res.company'].create({'name': 'P2 Other Co'})
         wa_other = self.env['work.auto'].sudo().create({
             'name': 'P2 Other Co WA',
             'model_id': self.model_partner.id,
@@ -173,7 +158,7 @@ class TestSecurityP2(TransactionCase):
     def test_15_work_function_other_company_hidden(self):
         """work.function from another company is hidden for a single-company user."""
         main_co = self.env.company
-        other_co = self.env['res.company'].create({'name': 'P2 Other Func Co'})
+        other_co = self.env['res.company'].search([('id', '!=', main_co.id)], limit=1) or self.env['res.company'].create({'name': 'P2 Other Func Co'})
         func = self.env['work.function'].sudo().create({
             'name': 'P2 OC Func',
             'func_name': 'p2_oc_func',

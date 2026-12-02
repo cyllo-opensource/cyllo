@@ -7,6 +7,28 @@
  * create a dependency cycle (studio_wrapper -> navbar -> studio_wrapper).
  */
 
+import { browser } from "@web/core/browser/browser";
+
+/**
+ * Tell whether the editor is open.
+ *
+ * Studio is entered and left by rewriting `?studio=1` on the URL and doing a
+ * full page reload (see `systray_icon.js` and the navbar's exit handler), so
+ * the flag is fixed for the lifetime of the page and is safe to read from
+ * anywhere -- including view compilation, which has no access to the Studio
+ * component tree.
+ *
+ * This matters because `cyllo_form_view.js` registers the Studio form view as
+ * *the* backend form view (`force: true`), so its controller and compiler also
+ * run on ordinary forms. Anything that should only shape the editing canvas
+ * has to check this first.
+ *
+ * @returns {boolean} True when the current page is the Studio editor.
+ */
+export function isStudioMode() {
+    return new URLSearchParams(browser.location.search).get("studio") === "1";
+}
+
 /**
  * Clears X2Many-related session and local storage entries.
  */

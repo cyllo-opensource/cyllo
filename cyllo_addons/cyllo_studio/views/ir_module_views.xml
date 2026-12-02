@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ir_module_module_kanban_studio" model="ir.ui.view">
+        <field name="name">ir.module.module.kanban.studio</field>
+        <field name="model">ir.module.module</field>
+        <field name="inherit_id" ref="cyllo_base.view_ir_module_module_kanban"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="is_studio_app"/>
+            </field>
+
+            <xpath expr="//button[@name='button_immediate_install']" position="attributes">
+                <attribute name="invisible">state != 'uninstalled' or is_studio_app</attribute>
+            </xpath>
+
+            <xpath expr="//button[@name='button_immediate_upgrade']" position="attributes">
+                <attribute name="invisible">is_studio_app</attribute>
+            </xpath>
+
+            <xpath expr="//button[@name='button_uninstall_wizard']" position="attributes">
+                <attribute name="invisible">is_studio_app</attribute>
+            </xpath>
+
+            <xpath expr="//div[@t-if='installed']" position="attributes">
+                <attribute name="invisible">is_studio_app</attribute>
+            </xpath>
+
+            <xpath expr="//div[hasclass('oe_module_action')]" position="inside">
+                <button type="object" name="button_uninstall_wizard" class="btn btn-secondary btn-sm" invisible="not is_studio_app or state != 'installed'" groups="base.group_system">Uninstall</button>
+                <div class="d-flex align-items-center text-muted float-start" invisible="not is_studio_app or state != 'installed'">Installed</div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="module_view_kanban_menu_studio" model="ir.ui.view">
+        <field name="name">ir.module.module.kanban.menu.studio</field>
+        <field name="model">ir.module.module</field>
+        <field name="inherit_id" ref="base.module_view_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//a[@name='button_immediate_upgrade']" position="attributes">
+                <attribute name="invisible">is_studio_app</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

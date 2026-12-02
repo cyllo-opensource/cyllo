@@ -1,6 +1,20 @@
 /** @odoo-module **/
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
+// Field types whose value can be rendered into a QR payload with `str()`.
+const QR_TEXT_TYPES = ["char", "text", "html", "selection", "many2one", "integer", "date", "datetime"];
+// Field types that can stand in for a payment amount.
+const QR_AMOUNT_TYPES = ["monetary", "float"];
+// Offered first when the model actually has them -- the usual QR payloads.
+const QR_PREFERRED_FIELDS = [
+    "name", "ref", "client_order_ref", "origin", "invoice_origin",
+    "number", "code", "reference", "display_name",
+];
+// A plain one-hop path on the record, e.g. `object.name`. Anything else
+// (`object.partner_id.ref`, a literal, an expression) is the user's own and is
+// left alone -- we only vet what we can cheaply prove.
+const QR_SIMPLE_FIELD_RE = /^object\.[a-zA-Z_][a-zA-Z0-9_]*$/;
+
 export const QrMixin = {
 
     _getDefaultQrState() {
@@ -26,6 +40,9 @@ export const QrMixin = {
                 hasExpiry: false,
                 expiresDays: 30,
             },
+            fieldChoices: [],
+            amountChoices: [],
+            choicesLoaded: false,
             previewImgUrl: '',
             previewLoading: false,
             previewError: false,
@@ -66,6 +83,9 @@ export const QrMixin = {
             this.state.qr.config.portalPath = '/my/orders/';
         }
 
+        await this._loadQrFieldChoices(model);
+        this._applyQrFieldDefaults(mode === 'edit');
+
         this._updateQrPreviews();
 
         return new Promise((resolve) => {
@@ -76,8 +96,119 @@ export const QrMixin = {
         });
     },
 
+    /**
+     * Load the fields the report's model actually has, for the wizard to offer.
+     *
+     * The suggestions used to be a hardcoded list (`object.ref`,
+     * `object.origin`, ...) that only matched a couple of models. Picking one
+     * the model does not have compiles into the arch fine and then fails at
+     * render time with a missing-attribute error, so the report 500s on print.
+     *
+     * @param {string} model - Technical name of the report's model.
+     * @returns {Promise<void>}
+     */
+    async _loadQrFieldChoices(model) {
+        this.state.qr.fieldChoices = [];
+        this.state.qr.amountChoices = [];
+        this.state.qr.choicesLoaded = false;
+        if (!model) {
+            return;
+        }
+        let fields;
+        try {
+            fields = await this.orm.call(model, "fields_get", [], {
+                attributes: ["string", "type"],
+            });
+        } catch (e) {
+            // Leaving the lists empty makes the wizard fall back to free text,
+            // which is no worse than before -- just without bogus suggestions.
+            console.warn("[Cyllo Studio] QR: could not read the fields of", model, e);
+            return;
+        }
+        const preferredFirst = (a, b) => {
+            const rank = (f) => {
+                const i = QR_PREFERRED_FIELDS.indexOf(f.name);
+                return i === -1 ? QR_PREFERRED_FIELDS.length : i;
+            };
+            return rank(a) - rank(b) || a.name.localeCompare(b.name);
+        };
+        const choices = (types) =>
+            Object.entries(fields)
+                .filter(([name, info]) => types.includes(info.type) && !name.startsWith("__"))
+                .map(([name, info]) => ({
+                    name,
+                    path: `object.${name}`,
+                    label: info.string || name,
+                }))
+                .sort(preferredFirst);
+        this.state.qr.fieldChoices = choices(QR_TEXT_TYPES);
+        this.state.qr.amountChoices = choices(QR_AMOUNT_TYPES);
+        this.state.qr.choicesLoaded = true;
+    },
+
+    /**
+     * Tell whether a configured value points at a field we know exists.
+     *
+     * Only plain `object.<field>` paths can be checked: anything else is passed
+     * through untouched rather than second-guessed.
+     *
+     * @param {string} path - Configured field path.
+     * @returns {boolean} False only when the path is provably wrong.
+     */
+    _isKnownQrField(path) {
+        if (!path || !QR_SIMPLE_FIELD_RE.test(path)) {
+            return true;
+        }
+        if (!this.state.qr.choicesLoaded) {
+            return true;
+        }
+        return this.state.qr.fieldChoices.some((f) => f.path === path);
+    },
+
+    /**
+     * Replace defaults the model cannot satisfy, and flag what it cannot fix.
+     *
+     * A dotted path like `object.partner_id.ref` is legitimate and cannot be
+     * verified here, so it is never touched. When editing an existing block
+     * nothing is rewritten at all -- a wrong field is reported in the wizard
+     * and left for the user to decide on, rather than silently swapped under
+     * them. Fresh blocks just start from something that works.
+     *
+     * @param {boolean} preserveExisting - True when editing an existing block.
+     */
+    _applyQrFieldDefaults(preserveExisting = false) {
+        const { config, fieldChoices, amountChoices, choicesLoaded } = this.state.qr;
+        if (!choicesLoaded) {
+            return;
+        }
+        if (!preserveExisting) {
+            const firstField = fieldChoices[0] ? fieldChoices[0].path : "";
+            if (!this._isKnownQrField(config.field)) {
+                config.field = firstField;
+            }
+            if (config.noteField !== "custom" && !this._isKnownQrField(config.noteField)) {
+                config.noteField = firstField || "custom";
+            }
+            if (!amountChoices.some((f) => f.name === config.amountField)) {
+                config.amountField = amountChoices[0] ? amountChoices[0].name : "";
+            }
+        }
+        this._updateQrFieldWarning();
+    },
+
+    /**
+     * Refresh the "this field does not exist" warning shown in the wizard.
+     */
+    _updateQrFieldWarning() {
+        const { type, config } = this.state.qr;
+        const inUse = type === "upi" ? config.noteField : config.field;
+        this.state.qr.warnings.unknownField =
+            inUse !== "custom" && !this._isKnownQrField(inUse) ? inUse : "";
+    },
+
     onSelectQrType(type) {
         this.state.qr.type = type;
+        this._updateQrFieldWarning();
         this._updateQrPreviews();
     },
 
@@ -86,6 +217,9 @@ export const QrMixin = {
             value = parseInt(value, 10) || 100;
         }
         this.state.qr.config[key] = value;
+        if (key === 'field' || key === 'noteField') {
+            this._updateQrFieldWarning();
+        }
         if (this.state.qr.type === 'upi') {
             this.state.qr.errors.upi_vpa = !this.state.qr.config.upiVpa;
             this.state.qr.errors.hasErrors = this.state.qr.errors.upi_vpa;
@@ -274,6 +408,10 @@ export const QrMixin = {
             placeholderEl.classList.add('c_new');
         }
         placeholderEl.style.textAlign = align;
+        // The canvas wrapper shrink-wraps the QR, so text-align alone cannot
+        // move it. data-qr-align drives the auto-margin rules in the stylesheet;
+        // it is editor-only and is stripped again on save.
+        placeholderEl.setAttribute('data-qr-align', align);
         placeholderEl.style.cursor = 'default';
         placeholderEl.style.opacity = '1';
         placeholderEl.setAttribute('cy-type', 'qr');
@@ -284,10 +422,10 @@ export const QrMixin = {
 
         // Build a clear edit-mode placeholder with icon + label visible even if img fails
         placeholderEl.innerHTML = `
-            <div class="qr-handle-container" contenteditable="false" style="position:absolute; top:-10px; left:10px; background:#5b8dee; border-radius:4px; padding:0 4px; display:none; gap:6px; z-index:100;">
-                <span class="ri-drag-move-line" style="color:white; font-size:10px; cursor:grab; padding:2px;"></span>
-                <span class="qr-edit-btn ri-edit-line" style="color:white; font-size:10px; cursor:pointer; padding:2px;" title="Edit QR"></span>
-                <span class="qr-delete ri-delete-bin-line" style="color:#fdfbfb; font-size:10px; cursor:pointer; padding:2px;" title="Delete QR"></span>
+            <div class="qr-handle-container" contenteditable="false" style="position:absolute; top:-10px; left:10px; background:#5b8dee; border-radius:4px; padding:0 4px; display:none; gap:6px; z-index:100; align-items:center;">
+                <span class="fa fa-arrows" style="color:white; font-size:10px; cursor:grab; padding:4px 2px;"></span>
+                <span class="qr-edit-btn fa fa-pencil" style="color:white; font-size:10px; cursor:pointer; padding:4px 2px;" title="Edit QR"></span>
+                <span class="qr-delete fa fa-trash" style="color:#fdfbfb; font-size:10px; cursor:pointer; padding:4px 2px;" title="Delete QR"></span>
             </div>
             <div class="qr-edit-placeholder" style="display:inline-block; border:2px dashed #ccc; border-radius:6px; padding:10px; min-width:${size}px; min-height:${size}px; position:relative; background:#fff;">
                 <div style="position:absolute; top:4px; left:0; right:0; text-align:center; font-size:9px; color:#666; font-weight:700; letter-spacing:0.5px; text-transform:uppercase;">QR Code</div>
@@ -306,7 +444,7 @@ export const QrMixin = {
                 body: "Are you sure you want to delete this QR code?",
                 confirmLabel: "Delete",
                 confirm: () => placeholderEl.remove(),
-                cancel: () => {},
+                cancel: () => { },
             });
         };
 

@@ -11,7 +11,6 @@
  * 6. Extends default ControlPanel components to include Pager.
  *
  * Props:
- * - type: Optional string to identify the panel type.
  * - isSearchView: Optional boolean to indicate if it’s in search view mode.
  */
 import { ControlPanel } from "@web/search/control_panel/control_panel";
@@ -29,6 +28,7 @@ import { ReportCreationDialog } from "./report_creation_dialog";
 patch(ControlPanel.prototype, {
     setup() {
         super.setup()
+        this.action = useService("action");
         this.state = useState({
             ...this.state,
             scale: sessionStorage.getItem('kanbanScale') || '100%',
@@ -70,6 +70,19 @@ patch(ControlPanel.prototype, {
     handleCreateNewReport() {
         this.addDialog(ReportCreationDialog, {});
     },
+    /**
+     * Open the Email Template Editor client action.
+     */
+    handleCreateNewEmailTemplate() {
+        this.action.doAction({
+            type: 'ir.actions.client',
+            tag: 'edit_email_template',
+            params: {
+                template_id: false,
+                res_model_id: this.env.searchModel?.globalContext?.default_model_id || false,
+            }
+        });
+    },
     get shouldShowPager() {
         const hasValidPagerProps = this.pagerProps &&
             typeof this.pagerProps.offset === 'number' &&
@@ -82,7 +95,8 @@ patch(ControlPanel.prototype, {
 
         const isMetaModel = this.env?.searchModel?.resModel === 'ir.model.access' ||
             this.env?.searchModel?.resModel === 'ir.rule' ||
-            this.env?.searchModel?.resModel === 'ir.actions.report';
+            this.env?.searchModel?.resModel === 'ir.actions.report' ||
+            this.env?.searchModel?.resModel === 'mail.template';
 
         return (!this.env.config.actionType || isMetaModel) && !this.props.isSearchView;
     }
@@ -94,6 +108,5 @@ ControlPanel.template = "studio.CylloControlPanel"
 
 ControlPanel.props = {
     ...ControlPanel.props,
-    type: { type: String, optional: true },
     isSearchView: { type: Boolean, optional: true }
 }

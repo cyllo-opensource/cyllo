@@ -41,20 +41,28 @@ def __init__(self, name, files, external_assets=(), env=None, css=True, js=True,
     :param css: if css is True, the stylesheets files are added to the bundle
     :param js: if js is True, the javascript files are added to the bundle
     """
-    active_env = request.env if env is None else env
-    session = getattr(request, 'session', None)
+    active_env = env
+    if active_env is None:
+        try:
+            active_env = request.env
+        except RuntimeError:
+            active_env = None
+    try:
+        session = request.session
+    except RuntimeError:
+        session = None
     studio = getattr(session, 'studio', None)
-    is_pdf = active_env.context.get('report_type') == 'pdf'
+    is_pdf = active_env.context.get('report_type') == 'pdf' if active_env else False
     studio_mode = studio == '1' and name == 'web.assets_web' and not is_pdf
     asset_paths = []
-    if not studio_mode:
+    if not studio_mode and active_env:
         ir_asset = active_env['ir.asset']
         asset_params = ir_asset._get_asset_params()
         asset_paths = ir_asset._get_asset_paths('cyllo_studio.assets_backend', asset_params)
         asset_paths = [asset[0] for asset in asset_paths]
 
     self.name = name
-    self.env = active_env
+    self.env = active_env or env
     self.javascripts = []
     self.templates = []
     self.stylesheets = []

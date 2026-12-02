@@ -18,6 +18,25 @@ import { CylloStudioDropdown } from "@cyllo_studio/js/view_editor/dropdown/Cyllo
 
 const Sortable = window.Sortable;
 
+// ── Source editor panel width ────────────────────────────────────────────────
+const SOURCE_WIDTH_KEY = 'cyllo_studio.source_editor_width';
+const SOURCE_WIDTH_DEFAULT = 500;
+const SOURCE_WIDTH_MIN = 320;
+// Leave this much of the canvas visible, so the panel can never be dragged
+// over the whole report.
+const SOURCE_CANVAS_RESERVE = 400;
+
+/** Last width the user chose, or the default when nothing is stored. */
+function readStoredSourceWidth() {
+    try {
+        const stored = Number(window.localStorage.getItem(SOURCE_WIDTH_KEY));
+        if (Number.isFinite(stored) && stored > 0) return stored;
+    } catch (_) {
+        // Storage disabled (private window, blocked cookies) — use the default.
+    }
+    return SOURCE_WIDTH_DEFAULT;
+}
+
 const escapeHtml = (unsafe) => {
     return (unsafe || '').toString()
         .replace(/&/g, "&amp;")
@@ -66,6 +85,7 @@ export class EditReport extends Component {
             previewHtml: false,
             previewUrl: false,
             showSourceEditor: false,
+            sourceEditorWidth: readStoredSourceWidth(),
             sourceCode: "",
             showResetDialog: false,
             showActionsMenu: false,
@@ -117,6 +137,7 @@ export class EditReport extends Component {
             hasOverflow: false,
             // ── Company & Report Settings ──
             companyLogo: null,
+            logoBusy: '',
             companyName: '',
             companyInfo: '',
             hideLogo: false,
@@ -332,6 +353,10 @@ export class EditReport extends Component {
                 try { this.undoManager.destroy(); } catch (_) { }
                 this.undoManager = null;
             }
+            if (this._undoRedoObserver) {
+                try { this._undoRedoObserver.disconnect(); } catch (_) { }
+                this._undoRedoObserver = null;
+            }
             if (this.editor) {
                 try { this.editor.destroy(); } catch (_) { }
                 this.editor = null;
@@ -412,23 +437,30 @@ export class EditReport extends Component {
         const logoBlock = headerEl.querySelector('.cy-logo-block');
         if (logoBlock) {
             let logoHtml = '';
-            if (this.state.companyLogo && !this.state.hideLogo) {
+            if (this.state.logoBusy) {
+                logoHtml = `
+                    <div class="cy-logo-loading" role="status" aria-live="polite">
+                        <span class="cy-logo-spinner" aria-hidden="true"></span>
+                        <span>${escapeHtml(this.state.logoBusy)}</span>
+                    </div>
+                `;
+            } else if (this.state.companyLogo && !this.state.hideLogo) {
                 logoHtml = `
                     <div class="cy-logo-wrapper" style="position: relative; display: inline-block; border-radius: 4px; overflow: hidden;"
                          onmouseenter="this.querySelector('.cy-logo-overlay').style.opacity='1'"
                          onmouseleave="this.querySelector('.cy-logo-overlay').style.opacity='0'">
                         <img src="data:image/png;base64,${this.state.companyLogo}" class="cy-company-logo" alt="Company Logo" style="display: block;">
                         <div class="cy-logo-overlay" style="position: absolute; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s ease;">
-                            <i class="ri-edit-line text-white me-3" style="font-size: 20px; cursor: pointer;" title="Change Logo" data-action="change"></i>
-                            <i class="ri-eye-off-line text-warning me-3" style="font-size: 20px; cursor: pointer;" title="Hide Logo" data-action="hide"></i>
-                            <i class="ri-delete-bin-line text-danger" style="font-size: 20px; cursor: pointer;" title="Delete Logo" data-action="remove"></i>
+                            <i class="fa fa-pencil text-white me-3" style="font-size: 14px; cursor: pointer;" title="Change Logo" data-action="change"></i>
+                            <i class="fa fa-eye-slash text-warning me-3" style="font-size: 14px; cursor: pointer;" title="Hide Logo" data-action="hide"></i>
+                            <i class="fa fa-trash text-danger" style="font-size: 14px; cursor: pointer;" title="Delete Logo" data-action="remove"></i>
                         </div>
                     </div>
                 `;
             } else {
                 logoHtml = `
                     <div class="cy-logo-placeholder">
-                        <i class="ri-camera-line"></i>
+                        <i class="fa fa-camera"></i>
                         <span>${this.state.hideLogo && this.state.companyLogo ? 'Logo hidden — click to restore' : 'Your logo'}</span>
                     </div>
                 `;
@@ -484,6 +516,8 @@ export class EditReport extends Component {
     async _handleLogoClickInIframe(e, iframeDoc) {
         e.preventDefault();
         e.stopPropagation();
+        // A second click while the previous write is still running would race it.
+        if (this.state.logoBusy) return;
 
         if (this.state.hideLogo && this.state.companyLogo) {
             this.state.hideLogo = false;
@@ -514,14 +548,18 @@ export class EditReport extends Component {
                 this.notification.add('Could not determine company. Please reload and try again.', { type: 'warning' });
                 return;
             }
+            this.state.logoBusy = 'Removing logo…';
+            this._renderHeaderInIframe(iframeDoc);
             try {
                 await this.orm.write('res.company', [companyId], { logo: false });
                 this.state.companyLogo = false;
                 this.notification.add('Company logo removed', { type: 'success' });
                 if (this.undoManager) this.undoManager.debouncedSave();
-                this._renderHeaderInIframe(iframeDoc);
             } catch (err) {
                 this.notification.add('Failed to delete logo: ' + err.message, { type: 'danger' });
+            } finally {
+                this.state.logoBusy = '';
+                this._renderHeaderInIframe(iframeDoc);
             }
         }
     }
@@ -540,6 +578,25 @@ export class EditReport extends Component {
         }
         const reader = new FileReader();
         const self = this;
+
+        // Paint the busy state the moment a file is chosen, BEFORE the read even
+        // starts. The file picker is modal, so the pointer is back over the logo
+        // block the instant it closes — and .cy-logo-placeholder:hover is green.
+        // Waiting until reader.onload left that green hover on screen for the
+        // whole read + ORM round-trip, which is the "green screen" this replaces.
+        this.state.logoBusy = 'Uploading logo…';
+        this._renderHeaderInIframe(iframeDoc);
+
+        const finish = () => {
+            self.state.logoBusy = '';
+            self._renderHeaderInIframe(iframeDoc);
+        };
+
+        reader.onerror = () => {
+            self.notification.add('Could not read the selected image.', { type: 'danger' });
+            finish();
+        };
+
         reader.onload = async (ev) => {
             const base64 = ev.target.result.split(',')[1];
             try {
@@ -547,10 +604,13 @@ export class EditReport extends Component {
                 self.state.companyLogo = base64;
                 self.state.hideLogo = false;
                 if (self.undoManager) self.undoManager.debouncedSave();
-                self._renderHeaderInIframe(iframeDoc);
                 self.notification.add('Company logo updated', { type: 'success' });
             } catch (err) {
                 self.notification.add('Failed to save logo: ' + err.message, { type: 'danger' });
+            } finally {
+                // Always clear and repaint, so a failed write returns the block to
+                // the placeholder instead of leaving the spinner up forever.
+                finish();
             }
         };
         reader.readAsDataURL(file);
@@ -637,7 +697,7 @@ export class EditReport extends Component {
             <div class="cy-company-block">
                 <div class="cy-logo-block">
                     <div class="cy-logo-placeholder">
-                        <i class="ri-camera-line"></i>
+                        <i class="fa fa-camera"></i>
                         <span>Your logo</span>
                     </div>
                     <input type="file" class="cy-logo-input" accept="image/*" style="display:none">
@@ -704,10 +764,14 @@ export class EditReport extends Component {
         });
         this.undoManager.startTracking();
 
-        new MutationObserver(() => {
-            this.undoBtn.el.disabled = !this.undoManager?.canUndo();
-            this.redoBtn.el.disabled = !this.undoManager?.canRedo();
-        }).observe(editableArea, {
+        if (this._undoRedoObserver) {
+            try { this._undoRedoObserver.disconnect(); } catch (_) { }
+        }
+        this._undoRedoObserver = new MutationObserver(() => {
+            if (this.undoBtn.el) this.undoBtn.el.disabled = !this.undoManager?.canUndo();
+            if (this.redoBtn.el) this.redoBtn.el.disabled = !this.undoManager?.canRedo();
+        });
+        this._undoRedoObserver.observe(editableArea, {
             childList: true,
             subtree: true,
             characterData: true,
@@ -987,7 +1051,6 @@ export class EditReport extends Component {
         if (data.success) {
             this.state.records = data.record_ids;
             this.state.reportInfo = data.report;
-            // Normalize Odoo Many2one field from [id, "Name"] to just id
             if (Array.isArray(this.state.reportInfo.paperformat_id)) {
                 this.state.reportInfo.paperformat_id = this.state.reportInfo.paperformat_id[0];
             }
@@ -1176,7 +1239,8 @@ export class EditReport extends Component {
         doc.body.style.setProperty('height', 'auto', 'important');
 
         const resize = () => {
-            if (this._isDragging) return; // Suppress iframe resize during drag to prevent drop sync drift
+            if (this._isDragging) return;
+
             if (!iframe.contentDocument) return;
             const b = iframe.contentDocument.body;
             const h = iframe.contentDocument.documentElement;
@@ -1282,6 +1346,79 @@ export class EditReport extends Component {
                 this.state.showSourceEditor = false;
             }
         }
+    }
+
+    /** Keep the panel usable: never thinner than readable, never hiding the canvas. */
+    _clampSourceWidth(px) {
+        const max = Math.max(SOURCE_WIDTH_MIN, window.innerWidth - SOURCE_CANVAS_RESERVE);
+        return Math.round(Math.min(Math.max(px, SOURCE_WIDTH_MIN), max));
+    }
+
+    /** Store the width and let Ace recompute its gutter and viewport for it. */
+    _commitSourceWidth(width) {
+        this.state.sourceEditorWidth = this._clampSourceWidth(width);
+        try {
+            window.localStorage.setItem(SOURCE_WIDTH_KEY, String(this.state.sourceEditorWidth));
+        } catch (_) {
+            // Storage disabled — the width still applies for this session, it
+            // just will not be remembered next time.
+        }
+        if (this.aceEditor) this.aceEditor.resize(true);
+    }
+
+    /** Drag the panel's right edge to resize it. */
+    onSourceResizeStart(ev) {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        const handle = ev.currentTarget;
+        const pointerId = ev.pointerId;
+        const panel = handle.parentElement;
+        if (!panel) return;
+
+        const startX = ev.clientX;
+        const startWidth = panel.getBoundingClientRect().width;
+        let width = startWidth;
+        let frame = null;
+
+        if (handle.setPointerCapture) handle.setPointerCapture(pointerId);
+        handle.classList.add('is-dragging');
+        // The report canvas is an <iframe>, which swallows pointer events the
+        // moment the cursor crosses into it; the body class turns that off for
+        // the duration of the drag so the handle keeps tracking.
+        document.body.classList.add('cy-source-resizing');
+
+        const onMove = (e) => {
+            width = this._clampSourceWidth(startWidth + (e.clientX - startX));
+            // Written straight to the DOM: routing every pointermove through
+            // state would re-render the panel and tear down Ace's viewport on
+            // each frame, which makes the drag stutter.
+            panel.style.width = `${width}px`;
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = null;
+                if (this.aceEditor) this.aceEditor.resize(true);
+            });
+        };
+        const onUp = () => {
+            if (handle.releasePointerCapture) {
+                try { handle.releasePointerCapture(pointerId); } catch (_) { }
+            }
+            handle.classList.remove('is-dragging');
+            document.body.classList.remove('cy-source-resizing');
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            this._commitSourceWidth(width);
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    }
+
+    /** Double-click the handle to go back to the default width. */
+    onSourceResizeReset() {
+        this._commitSourceWidth(SOURCE_WIDTH_DEFAULT);
     }
 
     _initAceEditor() {
@@ -1525,9 +1662,19 @@ export class EditReport extends Component {
                     this.action.doAction(action);
                 }
             } catch (err) {
-                if (err && err.message && (err.message.includes('AttributeError') || err.message.includes('action_send_for_signature'))) {
+                const errStr = [
+                    err?.message || '',
+                    err?.data?.message || '',
+                    err?.data?.debug || '',
+                ].join(' ');
+                const isSignModuleMissing = (
+                    errStr.includes('AttributeError') ||
+                    errStr.includes('action_send_for_signature') ||
+                    errStr.includes('does not exist on the model')
+                );
+                if (isSignModuleMissing) {
                     this.notification.add(
-                        "The 'Sign' module is required to use this feature. Please install the 'cyllo_sign' module.",
+                        "The 'Sign' module is required to use this feature. Please install the Sign module.",
                         { type: "warning", sticky: true }
                     );
                 } else {
@@ -1664,10 +1811,16 @@ export class EditReport extends Component {
             const pageElements = editableArea.querySelectorAll('.page');
             pageElements.forEach(page => {
                 page.style.boxSizing = 'border-box';
+                // Paper height is the minimum so an empty report still shows a
+                // full sheet — but NOT a cap. Pinning height and clipping the
+                // overflow hid everything past the first page with no way to
+                // scroll or select it, while the PDF rendered those fields
+                // perfectly well on page 2. This runs on every mutation via
+                // _updateOverflowGuard, so it has to agree with the stylesheet.
                 page.style.minHeight = `${height}mm`;
-                page.style.height = `${height}mm`;
+                page.style.height = '';
                 // page.style.width = `${width}mm`;
-                page.style.overflow = 'hidden';
+                page.style.overflow = 'visible';
             });
         }
 
@@ -1754,7 +1907,13 @@ export class EditReport extends Component {
     // ─────────────────────────────────────────────────────────────────────────
 
     _setupSortable() {
-        this._snippetPanel = document.querySelector('#snippet-panel .cy-report-section');
+        // The palette list, NOT the whole .cy-report-section: SortableJS records
+        // every checked <input> under its root on mousedown and re-checks them in
+        // _nulling() (reached from destroy() -> _onDrop()). With the section as the
+        // root, the Footer Settings switches were in that snapshot, so the rebuild
+        // this very method performs on each onPatched flipped a just-turned-off
+        // switch back on while state stayed false — the toggle needed a second click.
+        this._snippetPanel = document.querySelector('#snippet-panel .cy-snippet-list');
         this._reportFrame = this.reportFrameRef.el?.contentDocument?.body;
         if (!this._reportFrame || !this._snippetPanel) return;
 
@@ -1817,11 +1976,11 @@ export class EditReport extends Component {
         const label = cfg.label || 'Section';
         return `
             <div class="box-toolbar" contenteditable="false">
-                <span class="box-drag-handle ri-drag-move-line" title="Drag to move"></span>
-                <span class="box-settings-btn ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                <span class="box-drag-handle fa fa-arrows" title="Drag to move"></span>
+                <span class="box-settings-btn fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
                 <span class="box-label-text">${escapeHtml(label)}</span>
                 <span class="box-layout-badge">${layoutMode}</span>
-                <span class="box-delete-btn ri-delete-bin-line" title="Delete Section"></span>
+                <span class="box-delete-btn fa fa-trash" title="Delete Section"></span>
             </div>
             <div class="box-dropzone layout-${layoutMode}"></div>
             <div class="box-resize-handles" contenteditable="false">
@@ -1895,7 +2054,7 @@ export class EditReport extends Component {
                     // Transform dropped snippet into an immediately-editable text node
                     item.className = 'text-node c_new selected';
                     item.setAttribute('contenteditable', 'true');
-                    item.innerHTML = 'Click to edit';
+                    item.innerHTML = 'Type your text here…';
                     item.style.opacity = '1';
 
                     // Destroy any existing editor first
@@ -1942,14 +2101,17 @@ export class EditReport extends Component {
                 if (type === 'field') {
                     if (!self._canBindDynamicField()) { item.remove(); return; }
                     const resModel = self._resModel || '';
-                    const { fieldPath, fieldInfo } = await self.openFieldSelectorPopover(dropzone, resModel, (f) => !['one2many', 'many2many'].includes(f.type));
+                    // Anchor on `item` — the placeholder just dropped — not on the
+                    // zone: a zone can be the whole page, which puts the selector
+                    // nowhere near where the user let go.
+                    const { fieldPath, fieldInfo } = await self.openFieldSelectorPopover(item, resModel, (f) => !['one2many', 'many2many'].includes(f.type));
                     if (!fieldPath) { item.remove(); return; }
                     item.className = 'field-block c_new dynamic-field-wrapper';
                     item.innerHTML = `
                         <div class="field-handle-container" contenteditable="false">
-                            <span class="field-handle ri-drag-move-line" title="Drag to move"></span>
-                            <span class="field-settings ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
-                            <span class="field-delete ri-delete-bin-line" title="Delete Field"></span>
+                            <span class="field-handle fa fa-arrows" title="Drag to move"></span>
+                            <span class="field-settings fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                            <span class="field-delete fa fa-trash" title="Delete Field"></span>
                         </div>
                         <div class="field-container">
                             <strong class="field-label" style="margin-right: 4px;">${escapeHtml(fieldInfo.string)}: </strong>
@@ -1997,9 +2159,9 @@ export class EditReport extends Component {
                     item.className = 'c_new table-wrapper';
                     item.innerHTML = `
                         <div class="table-handle-container" contenteditable="false">
-                            <div class="table-handle ri-drag-move-line" title="Drag to move"></div>
-                            <div class="table-settings ri-settings-3-line" title="Settings" ></div>
-                            <div class="table-delete ri-delete-bin-line" title="Delete Table"></div>
+                            <div class="table-handle fa fa-arrows" title="Drag to move"></div>
+                            <div class="table-settings fa fa-pencil" title="Settings" ></div>
+                            <div class="table-delete fa fa-trash" title="Delete Table"></div>
                         </div>
                         ${tableHtml}`;
                     item.setAttribute('cy-type', 'table');
@@ -2042,9 +2204,9 @@ export class EditReport extends Component {
 
                     item.innerHTML = `
                         <div class="sign-toolbar" contenteditable="false">
-                            <span class="sign-drag-handle ri-drag-move-line" title="Drag to move"></span>
-                            <span class="sign-settings-btn ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
-                            <span class="sign-delete-btn ri-delete-bin-line" title="Delete Signature"></span>
+                            <span class="sign-drag-handle fa fa-arrows" title="Drag to move"></span>
+                            <span class="sign-settings-btn fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                            <span class="sign-delete-btn fa fa-trash" title="Delete Signature"></span>
                         </div>
                         <div class="sign-content-wrapper" style="pointer-events: none; border: 2px dashed #ccc; width: 100%; height: 100%; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; position: relative;">
                             <div class="sign-watermark" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.1; font-size: 40px; color: #9ea700;"><i class="fa fa-pencil"></i></div>
@@ -2158,7 +2320,7 @@ export class EditReport extends Component {
             // Transform dropped snippet into an immediately-editable text node
             item.className = 'text-node c_new selected';
             item.setAttribute('contenteditable', 'true');
-            item.innerHTML = 'Click to edit';
+            item.innerHTML = 'Type your text here…';
             item.style.position = '';
             item.style.left = '';
             item.style.top = '';
@@ -2211,7 +2373,8 @@ export class EditReport extends Component {
 
             const { fieldPath, fieldInfo } =
                 await self.openFieldSelectorPopover(
-                    zone,
+                    // The dropped placeholder, not the zone around it.
+                    item,
                     resModel,
                     (field) => !['one2many', 'many2many'].includes(field.type),
                 );
@@ -2225,8 +2388,8 @@ export class EditReport extends Component {
             item.className = 'field-block c_new dynamic-field-wrapper';
             item.innerHTML = `
                         <div class="field-handle-container" contenteditable="false">
-                            <span class="field-handle ri-drag-move-line" title="Drag to move"></span>
-                            <span class="field-delete ri-delete-bin-line" title="Delete Field"></span>
+                            <span class="field-handle fa fa-arrows" title="Drag to move"></span>
+                            <span class="field-delete fa fa-trash" title="Delete Field"></span>
                         </div>
                         <div class="field-container" style="display: inline-block;">
                             <strong class="field-label" style="margin-right: 4px;">${escapeHtml(fieldInfo.string)}: </strong>
@@ -2307,8 +2470,8 @@ export class EditReport extends Component {
             item.className = 'c_new table-wrapper';
             item.innerHTML = `
                             <div class="table-handle-container" contenteditable="false">
-                                <div class="table-handle ri-drag-move-line" title="Drag to move"></div>
-                                <div class="table-delete ri-delete-bin-line" title="Delete Table"></div>
+                                <div class="table-handle fa fa-arrows" title="Drag to move"></div>
+                                <div class="table-delete fa fa-trash" title="Delete Table"></div>
                             </div>
                             ${tableHtml}`;
             item.setAttribute('cy-type', 'table');
@@ -2371,8 +2534,8 @@ export class EditReport extends Component {
 
             item.innerHTML = `
                         <div class="sign-toolbar" contenteditable="false">
-                            <span class="sign-drag-handle ri-drag-move-line" title="Drag to move"></span>
-                            <span class="sign-delete-btn ri-delete-bin-line" title="Delete Signature"></span>
+                            <span class="sign-drag-handle fa fa-arrows" title="Drag to move"></span>
+                            <span class="sign-delete-btn fa fa-trash" title="Delete Signature"></span>
                         </div>
                         <div class="sign-content-wrapper" style="pointer-events: none; border: 2px dashed #ccc; width: 100%; height: 100%; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; position: relative;">
                             <div class="sign-watermark" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.1; font-size: 40px; color: #9ea700;"><i class="fa fa-pencil"></i></div>
@@ -2997,23 +3160,69 @@ export class EditReport extends Component {
         return true;
     }
 
+    /**
+     * Mirror an element that lives inside the report iframe into the host document.
+     *
+     * The popover service positions with getBoundingClientRect() in HOST
+     * coordinates, so it cannot measure a node inside the iframe. The previous
+     * workaround anchored to the iframe ELEMENT, which is why the field
+     * selector opened at the edge of the canvas instead of beside the node
+     * that had just been dropped. This places an invisible, non-interactive
+     * box in the host document over the same screen rect, which the popover
+     * can measure correctly.
+     *
+     * Returns null when there is nothing to mirror (no iframe, or the element
+     * already belongs to the host document), so callers can fall back.
+     */
+    _createHostProxyAnchor(targetEl) {
+        const frame = this.reportFrameRef && this.reportFrameRef.el;
+        if (!frame || frame.tagName !== 'IFRAME' || !targetEl) return null;
+        const frameDoc = frame.contentDocument;
+        if (!frameDoc || targetEl.ownerDocument !== frameDoc) return null;
+
+        const frameRect = frame.getBoundingClientRect();
+        // Already relative to the iframe's own viewport, so the iframe's
+        // internal scroll offset is baked in — only the frame origin is added.
+        const targetRect = targetEl.getBoundingClientRect();
+
+        // Clamp into the visible canvas: a target that is scrolled out of view
+        // would otherwise push the popover off-screen entirely.
+        const top = Math.min(Math.max(frameRect.top + targetRect.top, frameRect.top), frameRect.bottom - 1);
+        const left = Math.min(Math.max(frameRect.left + targetRect.left, frameRect.left), frameRect.right - 1);
+
+        const proxy = document.createElement('div');
+        proxy.className = 'cy-popover-anchor-proxy';
+        proxy.style.cssText = [
+            'position:fixed',
+            `top:${top}px`,
+            `left:${left}px`,
+            `width:${Math.max(1, Math.min(targetRect.width, frameRect.right - left))}px`,
+            `height:${Math.max(1, Math.min(targetRect.height, frameRect.bottom - top))}px`,
+            'pointer-events:none',
+            'opacity:0',
+        ].join(';');
+        document.body.appendChild(proxy);
+        return proxy;
+    }
+
+    /**
+     * Open the field selector next to `targetEl` — the node that was just dropped.
+     */
     async openFieldSelectorPopover(targetEl, resModel, filter) {
-        // The report canvas is an <iframe>; `targetEl` (the drop zone) lives in the
-        // iframe document, but the popover service renders in the host-document
-        // overlay and positions via getBoundingClientRect() in host coordinates.
-        // Anchoring to an in-iframe element mis-positions the popover (or prevents
-        // it opening), which is why dropped fields appeared to do nothing. Anchor to
-        // the host-side iframe element so the field selector reliably opens; the
-        // dropped node is still inserted at its dropped position by the caller.
-        const hostAnchor = (this.reportFrameRef && this.reportFrameRef.el) || targetEl;
+        const proxy = this._createHostProxyAnchor(targetEl);
+        const anchor = proxy || (this.reportFrameRef && this.reportFrameRef.el) || targetEl;
+        const dropProxy = () => {
+            if (proxy && proxy.isConnected) proxy.remove();
+        };
         return new Promise((resolve) => {
-            this.popover.add(hostAnchor, StudioFieldSelectorPopover, {
+            this.popover.add(anchor, StudioFieldSelectorPopover, {
                 resModel,
                 update: async (path) => { path = path; },
                 showSearchInput: true,
                 isDebugMode: (odoo.debug == 1),
                 filter,
                 complete: async (finalPath = null) => {
+                    dropProxy();
                     if (finalPath) {
                         const fieldInfo = await this.loadFieldInfo(resModel, finalPath);
                         resolve({ fieldPath: finalPath, fieldInfo: fieldInfo.fieldDef });
@@ -3021,7 +3230,7 @@ export class EditReport extends Component {
                         resolve({ fieldPath: null, fieldInfo: null });
                     }
                 },
-            });
+            }, { onClose: dropProxy });
         });
     }
 
@@ -3204,7 +3413,14 @@ export class EditReport extends Component {
             // Ensure any pending DOM updates are finished
             await new Promise(r => setTimeout(r, 100));
 
-            const frameEl = component.reportFrameRef.el;
+            const frameEl = component.reportFrameRef?.el;
+            if (!frameEl) {
+                component.notification.add(
+                    "Cannot save the report in the report section. Please try again.",
+                    { type: "warning", sticky: false }
+                );
+                return; // existing finally{} block already resets isSaving
+            }
             const editedHTML = frameEl.tagName === 'IFRAME' ? frameEl.contentDocument.documentElement.outerHTML : frameEl.innerHTML;
 
             const parser = new DOMParser();
@@ -3302,6 +3518,9 @@ export class EditReport extends Component {
                 }
             }
 
+            component._droppedMoves = 0;
+            component._droppedMovesAfterDeletion = false;
+            component._deferredDeletions = 0;
             let newTemplates = component.buildInheritanceXML(changes);
             if (logoOverrideTemplates.length) {
                 newTemplates = newTemplates.concat(logoOverrideTemplates);
@@ -3335,6 +3554,23 @@ export class EditReport extends Component {
                 if (result.skipped_protected && result.skipped_protected.length > 0) {
                     component.notification.add(
                         `Report saved, but some changes were skipped (protected layout templates): ${result.skipped_protected.join(', ')}. These layout zones cannot be overridden safely — try anchoring your field inside the document body instead.`,
+                        { type: "warning", sticky: true }
+                    );
+                } else if (component._deferredDeletions > 0) {
+                    component.notification.add(
+                        "Report saved, but the element you removed is still there: a removal " +
+                        "and an insertion in the same save compete for the same positions, so " +
+                        "the removal would have deleted what you just added. Press Save once " +
+                        "more to apply the removal.",
+                        { type: "warning", sticky: true }
+                    );
+                } else if (component._droppedMoves > 0) {
+                    component.notification.add(
+                        component._droppedMovesAfterDeletion
+                            ? "Report saved, but the repositioning was not: this save also removes an element, " +
+                            "which shifts the positions a move relies on. Save the removal first, then move the element."
+                            : "Report saved, but only the first repositioning was kept. Move one element at a time " +
+                            "and save in between — several moves in one save would land in the wrong places.",
                         { type: "warning", sticky: true }
                     );
                 } else {
@@ -3452,6 +3688,48 @@ export class EditReport extends Component {
             node.classList.contains('c_new') || node.hasAttribute('data-cy-new-field')
         ));
 
+        const originalByXpath = new Map();
+        originalDoc.querySelectorAll('[cy-xpath]').forEach(
+            n => originalByXpath.set(n.getAttribute('cy-xpath'), n));
+
+        // True when the edited DOM has LOST QWeb structure the arch still has.
+        // The browser's HTML parser hoists <t t-foreach>/<t t-if> out of <tbody>,
+        // so a zone that looks QWeb-free in the editor can still own a loop in
+        // the arch. Serialising it back as position="replace" writes the
+        // flattened version out and the loop is gone - the order-lines table
+        // then renders a single row. The existing `table t[t-foreach]` guard
+        // cannot catch this: by the time it runs the <t> is no longer inside
+        // the table for it to find.
+        const qwebFlattened = (editedNode, originalNode) =>
+            !!originalNode && hasStructuralNodes(originalNode) && !hasStructuralNodes(editedNode);
+        const zoneFlattensQweb = (zoneEl) =>
+            Array.from(zoneEl.querySelectorAll('[cy-xpath]')).some(
+                n => qwebFlattened(n, originalByXpath.get(n.getAttribute('cy-xpath'))));
+
+        // Longest common subsequence of two xpath sequences. What it returns is
+        // the set of nodes already in the right relative order, so only the
+        // nodes OUTSIDE it actually have to move. Without this minimisation a
+        // single drag would report every node it jumped over as moved as well.
+        const lcs = (a, b) => {
+            const m = a.length, n = b.length;
+            const table = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+            for (let i = m - 1; i >= 0; i--) {
+                for (let j = n - 1; j >= 0; j--) {
+                    table[i][j] = a[i] === b[j]
+                        ? table[i + 1][j + 1] + 1
+                        : Math.max(table[i + 1][j], table[i][j + 1]);
+                }
+            }
+            const out = [];
+            let i = 0, j = 0;
+            while (i < m && j < n) {
+                if (a[i] === b[j]) { out.push(a[i]); i++; j++; }
+                else if (table[i + 1][j] >= table[i][j + 1]) i++;
+                else j++;
+            }
+            return out;
+        };
+
         Array.from(editedDoc.querySelectorAll(newNodeSelector)).forEach(node => {
             const owner = node.closest('[cy-xpath]');
             if (!owner) return;
@@ -3516,6 +3794,7 @@ export class EditReport extends Component {
                     template,
                     structChanged: structChanged || promoteInsertionOwner,
                     hasNewNodes,
+                    qwebFlattened: zoneFlattensQweb(el),
                 });
             }
 
@@ -3584,13 +3863,25 @@ export class EditReport extends Component {
                     const childXpath = origChild.getAttribute('cy-xpath');
                     const childTemplate = origChild.getAttribute('cy-template') || template;
 
-                    // Skip if element is still present in the edited DOM
-                    const stillPresent = el.querySelector(`[cy-xpath="${CSS.escape(childXpath)}"]`);
-                    if (stillPresent) return;
+                    // The lookup has to span the WHOLE document, not just this
+                    // zone: a node dragged into a different zone is absent from
+                    // its old parent but is not deleted. Scoping the check to
+                    // `el` reported every move as an outright deletion, so Save
+                    // emitted position="replace" with an empty body and the
+                    // field vanished from the report.
+                    const stillPresent = editedDoc.querySelector(
+                        `[cy-xpath="${CSS.escape(childXpath)}"]`);
 
-                    // Skip structural/QWeb nodes — deleting t-foreach rows etc. is too dangerous
-                    if (hasStructuralNodes(origChild)) return;
-                    if (hasTIfElIfChainInChildren(origChild)) return;
+                    // Structural/QWeb nodes are never deleted outright —
+                    // dropping a t-foreach row is too destructive to guess at.
+                    // A node that merely LEFT the zone is a different matter:
+                    // it is the source half of a move, and refusing to record
+                    // it is why dragging the order-lines table left the
+                    // original behind and produced a second table.
+                    if (!stillPresent) {
+                        if (hasStructuralNodes(origChild)) return;
+                        if (hasTIfElIfChainInChildren(origChild)) return;
+                    }
 
                     allChanges.push({
                         el: origChild,
@@ -3598,11 +3889,90 @@ export class EditReport extends Component {
                         template: childTemplate,
                         structChanged: false,
                         isDeleted: true,
+                        // Still in the document, just not here: _reconcileMoves
+                        // decides whether this becomes a real deletion.
+                        leftZone: !!stillPresent,
                     });
                 });
+
+            // ── Detect MOVED cy-xpath children ───────────────────────────────
+            // Dragging an existing node changes neither its text nor its inner
+            // HTML, and inner() skips cy-xpath children outright, so the only
+            // trace a move leaves is the ORDER of this zone's cy-xpath children.
+            // That order is only carried by structChanged, which is vetoed for
+            // every "dangerous" zone - and .page, tables and QWeb nodes cover
+            // most of a report - so a move produced no change entry at all and
+            // Save silently dropped it.
+            //
+            // A zone that gets replaced wholesale re-serialises its edited
+            // subtree, so it already carries both the new order and any node
+            // dragged into it. Moves are still collected for those zones — the
+            // reconciliation pass below is what decides between a move and a
+            // copy, because that decision depends on emission-time guards.
+            {
+                const origOrder = Array.from(original.children)
+                    .filter(c => c.hasAttribute('cy-xpath'))
+                    .map(c => c.getAttribute('cy-xpath'));
+                const editChildren = Array.from(el.children)
+                    .filter(c => c.hasAttribute('cy-xpath') && !isNewNode(c));
+                const editOrder = editChildren.map(c => c.getAttribute('cy-xpath'));
+
+                // Compare only the nodes this zone has in common with its
+                // original: a node missing from editOrder was deleted (handled
+                // above), and one missing from origOrder was dragged in from
+                // another zone and always has to move.
+                const shared = editOrder.filter(x => origOrder.includes(x));
+                const settled = new Set(lcs(origOrder.filter(x => shared.includes(x)), shared));
+
+                // An anchor must be a node that is NOT itself moving, otherwise
+                // its xpath would have shifted by the time the directive runs.
+                const anchorFor = (index) => {
+                    for (let i = index - 1; i >= 0; i--) {
+                        const x = editOrder[i];
+                        if (settled.has(x)) return { anchorXpath: x, anchorPosition: 'after' };
+                    }
+                    for (let i = index + 1; i < editOrder.length; i++) {
+                        const x = editOrder[i];
+                        if (settled.has(x)) return { anchorXpath: x, anchorPosition: 'before' };
+                    }
+                    return { anchorXpath: xpath, anchorPosition: 'inside' };
+                };
+
+                const moves = [];
+                editChildren.forEach((child, index) => {
+                    const childXpath = editOrder[index];
+                    if (settled.has(childXpath)) return;
+                    // Moving a QWeb loop or a t-if/t-elif chain would tear the
+                    // chain apart, exactly as the deletion pass refuses to.
+                    if (hasStructuralNodes(child) || hasTIfElIfChainInChildren(child)) return;
+                    // Source and anchor xpath are only comparable within one
+                    // template — each template numbers its nodes from its own root.
+                    if ((child.getAttribute('cy-template') || template) !== template) return;
+                    moves.push({
+                        el: child,
+                        xpath: childXpath,
+                        template,
+                        structChanged: false,
+                        isMoved: true,
+                        // Dragged in from another zone, as opposed to reordered
+                        // among the children it already belonged to.
+                        arrived: !origOrder.includes(childXpath),
+                        ...anchorFor(index),
+                    });
+                });
+
+                // Several nodes anchored "after" the same node each land
+                // immediately behind it, so emitting them front-to-back would
+                // reverse them. Emitting them back-to-front restores the order.
+                const byAnchor = groupBy(moves, 'anchorXpath');
+                Object.values(byAnchor).forEach(group => {
+                    if (group[0].anchorPosition === 'after') group.reverse();
+                    allChanges.push(...group);
+                });
+            }
         });
 
-        return allChanges.filter(change => {
+        const surviving = allChanges.filter(change => {
             const parentInsertionOwner = allChanges.some(parent =>
                 parent !== change &&
                 parent.hasNewNodes &&
@@ -3610,7 +3980,7 @@ export class EditReport extends Component {
                 parent.xpath &&
                 change.xpath.startsWith(parent.xpath + '/')
             );
-            if (parentInsertionOwner && !change.hasNewNodes && !change.attrOnly && !change.styleOnly && !change.isDeleted) {
+            if (parentInsertionOwner && !change.hasNewNodes && !change.attrOnly && !change.styleOnly && !change.isDeleted && !change.isMoved) {
                 return false;
             }
             // Only suppress a nested change when its covering ancestor is a genuine
@@ -3627,6 +3997,115 @@ export class EditReport extends Component {
                 !p.hasNewNodes
             );
         });
+
+        return this._reconcileMoves(surviving);
+    }
+
+    /**
+     * Decide, for every detected move, whether it is really a move or a copy.
+     *
+     * A zone that emits a full position="replace" re-serialises its whole
+     * edited subtree, so a node dragged into such a zone is ALREADY reproduced
+     * by the replacement body. Emitting a move as well leaves the original
+     * standing next to the reproduced one — that is how dragging the order
+     * lines table produced two tables. What such a node needs instead is a
+     * deletion at the place it came from.
+     *
+     * Zones that fall back to _buildNewNodesXpath reproduce nothing, so their
+     * moves have to stand on their own; suppressing them there is what used to
+     * make a dragged field vanish.
+     */
+    _reconcileMoves(changes) {
+        const relocated = changes.filter(c => c.isMoved || (c.isDeleted && c.leftZone));
+        if (!relocated.length) return changes;
+
+        // Everything a full position="replace" will write back out. Those nodes
+        // already exist at their new place once the save is applied.
+        const reproduced = new Set();
+        changes.filter(c => this._zoneEmitsFullReplace(c)).forEach(zone => {
+            zone.el.querySelectorAll('[cy-xpath]').forEach(
+                n => reproduced.add(n.getAttribute('cy-xpath')));
+        });
+
+        // A node that is reproduced needs its original dropped, and exactly
+        // once. Prefer the entry the deletion pass built: it carries the
+        // template of the zone the node came FROM, which is where the xpath
+        // is resolved.
+        const dropOriginal = new Map();
+        relocated.forEach(c => {
+            if (!reproduced.has(c.xpath)) return;
+            if (c.isDeleted) {
+                dropOriginal.set(c.xpath, c);
+            } else if (c.arrived && !dropOriginal.has(c.xpath)) {
+                dropOriginal.set(c.xpath, {
+                    el: c.el,
+                    xpath: c.xpath,
+                    template: c.template,
+                    structChanged: false,
+                    isDeleted: true,
+                });
+            }
+        });
+
+        const emitted = new Set();
+        return changes.flatMap(change => {
+            if (!change.isMoved && !(change.isDeleted && change.leftZone)) {
+                return [change];
+            }
+            if (!reproduced.has(change.xpath)) {
+                // Nothing writes the node back out, so a move directive has to
+                // carry it. A departure with no move entry — a QWeb node the
+                // move pass refuses to touch — is left alone: the reposition
+                // goes unsaved, which beats losing the node.
+                return change.isMoved ? [change] : [];
+            }
+            // A pure reorder inside a replaced zone needs nothing at all: the
+            // replacement body both carries the new order and drops the old.
+            if (change.isMoved && !change.arrived) return [];
+            const drop = dropOriginal.get(change.xpath);
+            if (!drop || emitted.has(change.xpath)) return [];
+            emitted.add(change.xpath);
+            return [drop];
+        });
+    }
+
+    /**
+     * Whether this change will be emitted as a full position="replace".
+     *
+     * Mirrors the branch order and the guards in buildInheritanceXML: a zone
+     * carrying new nodes, QWeb structural descendants, a t-if/t-elif child
+     * chain, a QWeb table, or QWeb the HTML parser flattened falls back to
+     * _buildNewNodesXpath and replaces nothing. Keep the two in step —
+     * _reconcileMoves trusts this to know which nodes the save reproduces.
+     */
+    _zoneEmitsFullReplace(change) {
+        if (!change.structChanged) return false;
+        if (change.isDeleted || change.isMoved || change.attrOnly || change.styleOnly) return false;
+        if (change.qwebFlattened) return false;
+        const el = change.el;
+        if (!el || !el.querySelector) return false;
+
+        const markerNodes = Array.from(el.querySelectorAll(
+            '.c_new:not([cy-xpath]), [data-cy-new-field]:not([cy-xpath])'));
+        if (Array.from(el.children).some(c => markerNodes.includes(c))) return false;
+
+        const structuralAttrs = [
+            't-foreach', 't-set', 't-if', 't-elif', 't-else', 't-call', 't-as', 't-value'
+        ];
+        if (structuralAttrs.some(attr => el.querySelector(`cy-qweb-t[${attr}], t[${attr}]`))) {
+            return false;
+        }
+        const hasConditionalChainChild = Array.from(el.children).some(c => {
+            const tag = (c.tagName || '').toLowerCase();
+            if (tag !== 'cy-qweb-t' && tag !== 't') return false;
+            return c.hasAttribute('t-if') || c.hasAttribute('t-elif') || c.hasAttribute('t-else');
+        });
+        if (hasConditionalChainChild) return false;
+
+        return !el.querySelector(
+            'table t[t-foreach], table t[t-if], table t[t-elif], ' +
+            'table cy-qweb-t[t-foreach], table cy-qweb-t[t-if], table cy-qweb-t[t-elif]'
+        );
     }
 
 
@@ -3649,6 +4128,17 @@ export class EditReport extends Component {
 
             // ── QR Block Serialization ──
             if (el.classList && el.classList.contains('s_qr_block')) {
+                // This branch runs on BOTH sides of the save diff, including the
+                // keepStudioAttrs=true pass that prepares getChangedElements. It
+                // strips `c_new` below, so without re-stamping the marker the
+                // freshly dropped QR stops matching the new-node selector
+                // ('.c_new:not([cy-xpath]), [data-cy-new-field]:not([cy-xpath])').
+                // In a "dangerous" zone (.page, tables, any zone with QWeb
+                // structure) inner/text diffing is vetoed too, so the zone
+                // produced no change entry at all and Save silently dropped the
+                // QR. Every other block type (table/box/sign) already carries the
+                // marker across serialization the same way.
+                const wasNew = el.classList.contains('c_new') || el.hasAttribute('data-cy-new-field');
                 const configStr = el.dataset.qrConfig;
                 if (configStr) {
                     try {
@@ -3661,6 +4151,14 @@ export class EditReport extends Component {
                         el.style.textAlign = align;
                         el.style.cursor = '';
                         el.style.opacity = '';
+                        // Editor-only shrink-wrap used to make the alignment
+                        // visible on the canvas; the saved div is block-level and
+                        // aligns via text-align alone.
+                        el.style.removeProperty('display');
+                        el.style.removeProperty('width');
+                        el.style.removeProperty('margin-left');
+                        el.style.removeProperty('margin-right');
+                        el.removeAttribute('data-qr-align');
 
                         const img = document.createElement('img');
                         // Use url_quote (now provided in the backend context) for safe path encoding
@@ -3683,11 +4181,28 @@ export class EditReport extends Component {
                         console.error("[Cyllo Studio] QR Serialization failed", e);
                     }
                 }
+                if (wasNew) markNewNode(el);
                 el.classList.remove('s_qr_block', 'c_new', 'selected');
             }
 
+            // The canvas sizes every .page element inline so the sheet looks
+            // like paper (_applyPaperFormatToCanvas). That is presentation
+            // only and must never reach the saved template: the style diff
+            // picked it up and persisted it as an attribute override, which
+            // put `height: 297mm; overflow: hidden` on the page div of the
+            // real report — so the generated PDF clipped everything past the
+            // first page too. Stripped unconditionally, because the diff calls
+            // this with keepStudioAttrs=true and would otherwise skip the
+            // inline-style cleanup below entirely; removing it from BOTH sides
+            // of the diff makes it cancel out instead of looking like an edit.
+            if (el.classList && el.classList.contains('page') && el.style) {
+                ['box-sizing', 'min-height', 'height', 'overflow'].forEach(
+                    prop => el.style.removeProperty(prop));
+                if (el.getAttribute('style') === '') el.removeAttribute('style');
+            }
+
             if (!keepStudioAttrs) {
-                // studioAttrs.forEach(a => el.removeAttribute(a));
+                studioAttrs.forEach(a => el.removeAttribute(a));
                 el.removeAttribute('onmouseover');
                 el.removeAttribute('onmouseout');
                 el.removeAttribute('onclick');
@@ -4138,9 +4653,9 @@ export class EditReport extends Component {
 
             wrapper.innerHTML = `
                 <div class="sign-toolbar" contenteditable="false">
-                    <span class="sign-drag-handle ri-drag-move-line" title="Drag to move"></span>
-                    <span class="sign-settings-btn ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
-                    <span class="sign-delete-btn ri-delete-bin-line" title="Delete Signature"></span>
+                    <span class="sign-drag-handle fa fa-arrows" title="Drag to move"></span>
+                    <span class="sign-settings-btn fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                    <span class="sign-delete-btn fa fa-trash" title="Delete Signature"></span>
                 </div>
                 <div class="sign-content-wrapper" style="pointer-events: none; border: 2px dashed #ccc; width: 100%; height: 100%; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; position: relative;">
                     <div class="sign-watermark" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.1; font-size: 40px; color: #9ea700;"><i class="fa fa-pencil"></i></div>
@@ -4199,9 +4714,9 @@ export class EditReport extends Component {
 
             wrapper.innerHTML = `
                 <div class="table-handle-container" contenteditable="false">
-                    <div class="table-handle ri-drag-move-line" title="Drag to move"></div>
-                    <div class="table-settings ri-settings-3-line" title="Settings"></div>
-                    <div class="table-delete ri-delete-bin-line" title="Delete Table"></div>
+                    <div class="table-handle fa fa-arrows" title="Drag to move"></div>
+                    <div class="table-settings fa fa-pencil" title="Settings"></div>
+                    <div class="table-delete fa fa-trash" title="Delete Table"></div>
                 </div>`;
             targetNode.parentNode.insertBefore(wrapper, targetNode);
             wrapper.appendChild(targetNode);
@@ -4247,9 +4762,9 @@ export class EditReport extends Component {
 
             wrapper.innerHTML = `
                 <div class="field-handle-container" contenteditable="false">
-                    <span class="field-handle ri-drag-move-line" title="Drag to move"></span>
-                    <span class="field-settings ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
-                    <span class="field-delete ri-delete-bin-line" title="Delete Field"></span>
+                    <span class="field-handle fa fa-arrows" title="Drag to move"></span>
+                    <span class="field-settings fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                    <span class="field-delete fa fa-trash" title="Delete Field"></span>
                 </div>
                 <div class="field-container"></div>
             `;
@@ -4297,9 +4812,9 @@ export class EditReport extends Component {
 
             wrapper.innerHTML = `
                 <div class="field-handle-container" contenteditable="false">
-                    <span class="field-handle ri-drag-move-line" title="Drag to move"></span>
-                    <span class="field-settings ri-settings-3-line" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
-                    <span class="field-delete ri-delete-bin-line" title="Delete Field"></span>
+                    <span class="field-handle fa fa-arrows" title="Drag to move"></span>
+                    <span class="field-settings fa fa-pencil" title="Settings" style="cursor: pointer; margin: 0 4px;"></span>
+                    <span class="field-delete fa fa-trash" title="Delete Field"></span>
                 </div>
             `;
             // targetNode.parentNode.insertBefore(targetNode, wrapper);
@@ -4456,15 +4971,6 @@ export class EditReport extends Component {
         const children = Array.from(change.el.children);
         const findXpathNode = (node) => {
             if (!node) return null;
-
-            // Only anchor to a DIRECT-CHILD sibling that carries its own cy-xpath.
-            // Descending into descendants (querySelector) returns a deep grandchild
-            // path such as ".../div[10]/p[2]/span". Using that as a before/after
-            // anchor inserts the new node at the wrong nesting level AND yields a
-            // positional path Odoo's inheritance engine cannot resolve, raising
-            // "Element cannot be located in parent view" on save. If a direct child
-            // lacks cy-xpath, processGroup simply scans to the next eligible sibling
-            // (and ultimately falls back to position="inside" on the zone).
             if (node.hasAttribute?.("cy-xpath")) {
                 return node;
             }
@@ -4518,7 +5024,7 @@ export class EditReport extends Component {
             }
 
             if (nextSibling) {
-                xpathBlock += `<xpath expr="${nextSibling.getAttribute('cy-xpath')}" position="before">${groupContent}</xpath>`;
+                xpathBlock += `<xpath expr="${this._stableXpath(nextSibling.getAttribute('cy-xpath'))}" position="before">${groupContent}</xpath>`;
                 return;
             }
 
@@ -4547,12 +5053,12 @@ export class EditReport extends Component {
             // }
 
             if (prevSibling) {
-                xpathBlock += `<xpath expr="${prevSibling.getAttribute('cy-xpath')}" position="after">${groupContent}</xpath>`;
+                xpathBlock += `<xpath expr="${this._stableXpath(prevSibling.getAttribute('cy-xpath'))}" position="after">${groupContent}</xpath>`;
                 return;
             }
 
             // Fallback to parent inside
-            xpathBlock += `<xpath expr="${change.xpath}" position="inside">${groupContent}</xpath>`;
+            xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="inside">${groupContent}</xpath>`;
         };
 
         children.forEach(child => {
@@ -4567,10 +5073,91 @@ export class EditReport extends Component {
         return xpathBlock;
     }
 
+    /**
+     * Order one template's changes for emission, and cap how many moves it may carry.
+     *
+     * cy-xpath values are positional - they come from lxml's getpath(), e.g.
+     * "/t/div[2]/span[3]" - so the moment a directive extracts or removes a
+     * node, every sibling after it shifts and the paths the server stamped go
+     * stale.So moves are emitted last, after the specs that only read positions,
+     * and only the first one is kept. Dropping the rest leaves the report
+     * intact and tells the user; applying them would move nodes to the wrong
+     * place, which is far worse than not saving them.
+     */
+    _stableXpath(expr) {
+        if (!expr || !/^(?:\/[A-Za-z_][\w.-]*(?:\[\d+\])?)+$/.test(expr)) return expr;
+        return expr.replace(/\/([A-Za-z_][\w.-]*)(?!\[)(?=\/|$)/g, '/$1[1]');
+    }
+
+    _deferUnsafeDeletions(items) {
+        const deletions = items.filter(c => c.isDeleted);
+        if (!deletions.length) return items;
+
+        const parentOf = (xpath) => {
+            const cut = (xpath || '').lastIndexOf('/');
+            return cut > 0 ? xpath.slice(0, cut) : '';
+        };
+        const NEW_NODE = '.c_new:not([cy-xpath]), [data-cy-new-field]:not([cy-xpath])';
+        // Zones that will emit new nodes among their children — the same test
+        // buildInheritanceXML uses to decide an insertion is happening.
+        const insertionZones = new Set(
+            items.filter(c => !c.isDeleted && !c.isMoved && !c.attrOnly && !c.styleOnly
+                && c.el && c.el.children
+                && Array.from(c.el.children).some(ch => ch.matches && ch.matches(NEW_NODE)))
+                .map(c => c.xpath));
+        if (!insertionZones.size) return items;
+
+        const unsafe = deletions.filter(d => insertionZones.has(parentOf(d.xpath)));
+        if (!unsafe.length) return items;
+
+        this._deferredDeletions = (this._deferredDeletions || 0) + unsafe.length;
+        return items.filter(c => !unsafe.includes(c));
+    }
+
+    _planMoves(items) {
+        const moves = items.filter(c => c.isMoved);
+        if (!moves.length) return items;
+        const rest = items.filter(c => !c.isMoved);
+
+        // A deletion runs before the moves and renumbers the siblings that
+        // follow it, so a move whose source or anchor sits behind one is
+        // reading a stale index. lxml numbers each tag separately, so only a
+        // later sibling of the SAME tag is actually shifted — checking that
+        // instead of "any deletion" keeps the common move-plus-delete save
+        // working.
+        const stepTag = (step) => step.replace(/\[\d+\]$/, '');
+        const stepIndex = (step) => {
+            const m = step.match(/\[(\d+)\]$/);
+            return m ? Number(m[1]) : 1;
+        };
+        const shiftedBy = (deletedXpath, xpath) => {
+            if (!deletedXpath || !xpath) return false;
+            const cut = deletedXpath.lastIndexOf('/');
+            if (cut < 0) return false;
+            const parent = deletedXpath.slice(0, cut);
+            const deletedStep = deletedXpath.slice(cut + 1);
+            if (!xpath.startsWith(parent + '/')) return false;
+            const step = xpath.slice(parent.length + 1).split('/')[0];
+            return stepTag(step) === stepTag(deletedStep)
+                && stepIndex(step) > stepIndex(deletedStep);
+        };
+        const deletions = rest.filter(c => c.isDeleted).map(c => c.xpath);
+        const blockedByDeletion = moves.some(m => deletions.some(
+            d => shiftedBy(d, m.xpath) || shiftedBy(d, m.anchorXpath)));
+        const kept = blockedByDeletion ? [] : moves.slice(0, 1);
+        const dropped = moves.length - kept.length;
+        if (dropped > 0) {
+            this._droppedMoves = (this._droppedMoves || 0) + dropped;
+            if (blockedByDeletion) this._droppedMovesAfterDeletion = true;
+        }
+        return rest.concat(kept);
+    }
+
     buildInheritanceXML(changes) {
         let new_inherits = [];
-        for (const [key, items] of Object.entries(groupBy(changes, 'template'))) {
+        for (const [key, rawItems] of Object.entries(groupBy(changes, 'template'))) {
             let xpathBlock = "";
+            const items = this._planMoves(this._deferUnsafeDeletions(rawItems));
             items.forEach(change => {
                 const markerNodes = Array.from(change.el.querySelectorAll('.c_new:not([cy-xpath]), [data-cy-new-field]:not([cy-xpath])'));
                 const newNodes = Array.from(change.el.children)
@@ -4578,16 +5165,24 @@ export class EditReport extends Component {
 
                 // ── Deletion: emit position="replace" with empty body ──────
                 if (change.isDeleted) {
-                    xpathBlock += `<xpath expr="${change.xpath}" position="replace"></xpath>`;
+                    xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="replace"></xpath>`;
+                    return;
+                }
+
+                // ── Move: extract the node and re-insert it at the anchor ──
+                if (change.isMoved) {
+                    xpathBlock += `<xpath expr="${this._stableXpath(change.anchorXpath)}" position="${change.anchorPosition}">` +
+                        `<xpath expr="${this._stableXpath(change.xpath)}" position="move"/>` +
+                        `</xpath>`;
                     return;
                 }
 
                 // ── Inline style change (Block Settings colour/bg/width…) ──
                 if (change.styleOnly) {
                     if (change.styleValue) {
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="style">${escapeHtml(change.styleValue)}</attribute></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="style">${escapeHtml(change.styleValue)}</attribute></xpath>`;
                     } else {
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="style"/></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="style"/></xpath>`;
                     }
                     return;
                 }
@@ -4627,7 +5222,8 @@ export class EditReport extends Component {
                         'table cy-qweb-t[t-foreach], table cy-qweb-t[t-if], table cy-qweb-t[t-elif]'
                     ));
 
-                    if (hasStructuralDescendant || hasConditionalChainChild || hasQwebTable) {
+                    if (hasStructuralDescendant || hasConditionalChainChild || hasQwebTable
+                        || change.qwebFlattened) {
                         // Fall back to saving only genuinely new user-added nodes with precise sibling positioning.
                         // Any non-new structural edits in this zone are already captured by the node-level diffs.
                         // xpathBlock += this._buildNewNodesXpath(change, newNodes);
@@ -4641,7 +5237,7 @@ export class EditReport extends Component {
                     holder.appendChild(clonedZone);
                     this._cleanStudioAttrs(holder.firstElementChild);
                     let content = holder.innerHTML.replace(/ xmlns="[^"]*"/g, "").replace(/<br>/gi, '<br/>');
-                    xpathBlock += `<xpath expr="${change.xpath}" position="replace">${content}</xpath>`;
+                    xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="replace">${content}</xpath>`;
                     return;
                 }
 
@@ -4650,15 +5246,15 @@ export class EditReport extends Component {
                     // change.isHidden = cy-block-hidden was on wrapper (maps to d-print-none in saved XML)
                     // change.tif = t-if value on the wrapper
                     if (change.isHidden) {
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="class" add="d-print-none" separator=" "/></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="class" add="d-print-none" separator=" "/></xpath>`;
                     } else {
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="class" remove="d-print-none" separator=" "/></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="class" remove="d-print-none" separator=" "/></xpath>`;
                     }
                     if (change.tif === 'False') {
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="t-if">False</attribute></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="t-if">False</attribute></xpath>`;
                     } else {
                         // Clear t-if if previously set to False
-                        xpathBlock += `<xpath expr="${change.xpath}" position="attributes"><attribute name="t-if"/></xpath>`;
+                        xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="attributes"><attribute name="t-if"/></xpath>`;
                     }
                     return;
                 }
@@ -4669,7 +5265,7 @@ export class EditReport extends Component {
                 holder.appendChild(cloned);
                 this._cleanStudioAttrs(holder.firstElementChild);
                 let content = holder.innerHTML.replace(/ xmlns="[^"]*"/g, "").replace(/<br>/gi, '<br/>');
-                xpathBlock += `<xpath expr="${change.xpath}" position="replace">${content}</xpath>`;
+                xpathBlock += `<xpath expr="${this._stableXpath(change.xpath)}" position="replace">${content}</xpath>`;
             });
             if (xpathBlock.trim()) {
                 new_inherits.push({
@@ -4798,7 +5394,6 @@ export class EditReport extends Component {
                             </div>
                         </div>
                     </div>
-                    <!-- Suppress the Odoo standard footer so only our custom footer shows -->
                     <style class="cy-footer-hide-std">.footer.o_standard_footer, footer.o_standard_footer { display: none !important; }</style>
                 </xpath>
             `;

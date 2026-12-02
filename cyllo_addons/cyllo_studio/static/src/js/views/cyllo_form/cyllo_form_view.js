@@ -28,3 +28,4 @@ export const CylloFormView = {
 };
 
 registry.category("views").add("form", CylloFormView, { force: true });
+registry.category("views").add("n_form", formView, { force: true });

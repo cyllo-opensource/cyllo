@@ -309,6 +309,7 @@ class TestCylloQualityRepair(TransactionCase):
         repair.action_validate()
         repair.action_quality_check()
         self._mark_all_checks_done(repair)
+        repair.action_repair_start()
         try:
             repair.action_repair_end()
         except UserError as exc:
@@ -326,8 +327,9 @@ class TestCylloQualityRepair(TransactionCase):
         action = repair.action_view_quality_check()
         self.assertEqual(action.get('type'), 'ir.actions.act_window')
         self.assertEqual(action.get('res_model'), 'quality.check')
-        domain_ids = dict(action.get('domain', []))
-        self.assertIn('id', domain_ids)
+        domain = action.get('domain', [])
+        self.assertIn(('id', 'in', repair.quality_check_ids.ids), domain)
+
 
     # ── quality.check.repair_id ───────────────────────────────────────────────
 
@@ -348,3 +350,50 @@ class TestCylloQualityRepair(TransactionCase):
         check = repair.quality_check_ids[:1]
         check.write({'repair_id': repair.id})
         self.assertEqual(check.repair_id, repair)
+
+    # ── failed check: restriction and failure location ────────────────────────
+
+    def _prepare_failed_repair(self, restrict, with_location):
+        """Return a repair whose quality check has failed."""
+        location = self.env['stock.location'].create({
+            'name': 'Test Failure Location', 'usage': 'inventory'})
+        self.quality_control_point.write({
+            'restrict_if_failed': restrict,
+            'failure_location_id': location.id if with_location else False,
+        })
+        repair = self._create_repair_order()
+        repair.action_validate()
+        repair.action_quality_check()
+        for check in repair.quality_check_ids:
+            check.quality_check_line_ids.write({
+                'is_checked': True,
+                'status': 'fail',
+            })
+        return repair, location
+
+    def test_end_repair_blocked_when_restricted_with_location(self):
+        """Restrict enabled blocks End Repair even with a failure location."""
+        repair, __ = self._prepare_failed_repair(True, True)
+        repair.action_repair_start()
+        with self.assertRaises(UserError):
+            repair.action_repair_end()
+        self.assertNotEqual(repair.state, 'done')
+
+    def test_end_repair_routes_to_failure_location_once(self):
+        """Restrict disabled with a location moves the product there once."""
+        repair, location = self._prepare_failed_repair(False, True)
+        repair.action_repair_start()
+        repair.action_repair_end()
+        self.assertEqual(repair.state, 'done')
+        self.assertTrue(repair.quality_check_ids.filtered('is_failure_routed'))
+        if 'product_location_dest_id' in repair._fields:
+            self.assertEqual(repair.product_location_dest_id, location)
+        self.assertFalse(repair._get_quality_checks_to_route())
+
+    def test_end_repair_without_location_keeps_normal_flow(self):
+        """Restrict disabled and no location keeps the normal workflow."""
+        repair, __ = self._prepare_failed_repair(False, False)
+        repair.action_repair_start()
+        repair.action_repair_end()
+        self.assertEqual(repair.state, 'done')
+        self.assertFalse(repair.quality_check_ids.filtered('is_failure_routed'))

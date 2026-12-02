@@ -2,6 +2,7 @@
 export const BoxMixin = {
 
     _setupBoxResizeHandles(boxEl) {
+        const ownerDocument = boxEl.ownerDocument;
         // Remove previous listeners by replacing handle container
         const oldHandles = boxEl.querySelectorAll('.box-resize-handle');
         oldHandles.forEach(h => {
@@ -45,8 +46,8 @@ export const BoxMixin = {
             };
 
             const onUp = () => {
-                document.removeEventListener('pointermove', onMove);
-                document.removeEventListener('pointerup', onUp);
+                ownerDocument.removeEventListener('pointermove', onMove);
+                ownerDocument.removeEventListener('pointerup', onUp);
             };
 
             handle.addEventListener('pointerdown', (e) => {
@@ -57,8 +58,8 @@ export const BoxMixin = {
                 startY = e.clientY;
                 startW = boxEl.offsetWidth;
                 startH = boxEl.offsetHeight;
-                document.addEventListener('pointermove', onMove);
-                document.addEventListener('pointerup', onUp);
+                ownerDocument.addEventListener('pointermove', onMove);
+                ownerDocument.addEventListener('pointerup', onUp);
             });
         });
     },

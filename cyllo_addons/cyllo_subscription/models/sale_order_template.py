@@ -91,19 +91,18 @@ class SaleOrderTemplate(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        """Super the write method to add a condition to check if the product
+        """Super the create method to add a condition to check if the product
          added is subscription or not"""
-        state = []
-        for vals in vals_list[0]['sale_order_template_line_ids']:
-            state.append(self.env['product.product'].browse(
-                vals[2]['product_id']).product_tmpl_id.is_subscription)
-        if False in state and vals_list[0]['is_subscription'] is True:
-            raise ValidationError(
-                _('Cannot add non-subscription product when Subscription is enabled'))
-        elif True in state and vals_list[0]['is_subscription'] is False:
-            raise ValidationError(
-                _('Cannot add subscription product when Subscription is disabled'))
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        for record in records:
+            for rec in record.sale_order_template_line_ids:
+                if rec.product_template_id.is_subscription and not record.is_subscription:
+                    raise ValidationError(
+                        _("Cannot add subscription product when Subscription is disabled"))
+                elif not rec.product_template_id.is_subscription and record.is_subscription:
+                    raise ValidationError(
+                        _("Cannot add non-subscription product when Subscription is enabled"))
+        return records
 
     def action_order(self):
         """Smart button to find the records with the plan"""

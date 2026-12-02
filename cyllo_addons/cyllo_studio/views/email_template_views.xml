@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cyllo_email_template_kanban" model="ir.ui.view">
+        <field name="name">mail.template.kanban.studio</field>
+        <field name="model">mail.template</field>
+        <field name="arch" type="xml">
+            <kanban js_class="n_kanban" action="get_custom_email_page" type="object" create="0" class="o_kanban_mobile cyllo_email_template_kanban" sample="1">
+                <field name="id"/>
+                <field name="name"/>
+                <field name="active"/>
+                <field name="email_thumbnail"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <t t-set="record_name" t-value="record.name.raw_value || ''"/>
+
+                        <!-- Clean, minimal SVG placeholder matching Cyllo Analytics / Report aesthetic -->
+                        <t t-set="placeholder_data_uri" t-value="'data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNzAnIGhlaWdodD0nMTM1JyB2aWV3Qm94PScwIDAgMTcwIDEzNSc+PHJlY3Qgd2lkdGg9JzE3MCcgaGVpZ2h0PScxMzUnIGZpbGw9JyNmOGZhZmMnLz48cGF0aCBkPSdNNjAgNDAgaDUwIHY1NSBxMCA1IC01IDUgaC00MCBxLTUgMCAtNSAtNSB6JyBmaWxsPSd3aGl0ZScgc3Ryb2tlPScjZTJlOGYwJy8+PHJlY3QgeD0nNzAnIHk9JzUwJyB3aWR0aD0nMzAnIGhlaWdodD0nMicgZmlsbD0nI2YxZjVmOScgcng9JzEnLz48cmVjdCB4PSc3MCcgeT0nNTgnIHdpZHRoPScyMCcgaGVpZ2h0PScyJyBmaWxsPScjZjFmNWY5JyByeD0nMScvPjxyZWN0IHg9JzcwJyB5PSc2Nicgd2lkdGg9JzMwJyBoZWlnaHQ9JzInIGZpbGw9JyNmMWY1ZjknIHJ4PScxJy8+PHJlY3QgeD0nNzAnIHk9Jzc0JyB3aWR0aD0nMjUnIGhlaWdodD0nMicgZmlsbD0nI2YxZjVmOScgcng9JzEnLz48Y2lyY2xlIGN4PSc4NScgY3k9Jzg4JyByPSc2JyBmaWxsPScjZjhmYWZjJy8+PHBhdGggZD0nTTgzIDg2IGw0IDQgTTg3IDg2IGwtNCA0JyBzdHJva2U9JyM5NGEzYjgnIHN0cm9rZS13aWR0aD0nMScvPjwvc3ZnPg=='"/>
+
+                        <div class="oe_kanban_global_click cyllo_report_card cyllo_email_card">
+                            <div class="o_dropdown_kanban cyllo_email_card_menu dropdown">
+                                <a class="dropdown-toggle o-no-caret btn" role="button" data-bs-toggle="dropdown" href="#" aria-label="Dropdown menu" title="Dropdown menu">
+                                    <span class="fa fa-ellipsis-v"/>
+                                </a>
+                                <div class="dropdown-menu" role="menu">
+                                    <a role="menuitem" type="object" name="action_preview_studio" string="Preview" class="dropdown-item">Preview</a>
+                                    <a role="menuitem" type="object" name="action_duplicate_studio" string="Duplicate" class="dropdown-item">Duplicate</a>
+                                    <a role="menuitem" type="object" name="toggle_active" string="Archive" class="dropdown-item">
+                                        <t t-if="record.active.raw_value">Archive</t>
+                                        <t t-if="!record.active.raw_value">Restore</t>
+                                    </a>
+                                    <a role="menuitem" type="delete" string="Delete" class="dropdown-item">Delete</a>
+                                </div>
+                            </div>
+
+                            <div class="cyllo_report_thumbnail_wrapper cyllo_email_thumbnail_wrapper">
+                                <t t-if="record.email_thumbnail.raw_value">
+                                    <img t-att-src="'/web/image/mail.template/' + record.id.raw_value + '/email_thumbnail'" class="cyllo_report_thumbnail cyllo_email_thumbnail" alt="Email Preview"/>
+                                </t>
+                                <t t-else="">
+                                    <img t-att-src="placeholder_data_uri" class="cyllo_report_thumbnail cyllo_email_thumbnail" alt="Email Placeholder"/>
+                                </t>
+                            </div>
+                            <div class="cyllo_report_title cyllo_email_title" t-att-title="record_name">
+                                <t t-esc="record_name"/>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+
+    <record id="mail.action_email_template_tree_all" model="ir.actions.act_window">
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="view_id" ref="cyllo_email_template_kanban"/>
+        <field name="context">{'search_default_base_templates': 1}</field>
+    </record>
+
+    <record id="cyllo_email_template_form" model="ir.ui.view">
+        <field name="name">mail.template.form.studio</field>
+        <field name="model">mail.template</field>
+        <field name="arch" type="xml">
+            <form string="Email Template">
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name" class="oe_edit_only"/>
+                        <h1><field name="name" required="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="subject"/>
+                            <field name="model_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="email_to"/>
+                            <field name="email_from"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Body">
+                            <field name="body_html" widget="mass_mailing_html"
+                               options="{
+                                   'snippets': 'mass_mailing.email_designer_snippets',
+                                   'cssReadonly': 'mass_mailing.iframe_css_assets_readonly',
+                                   'cssEdit': 'mass_mailing.iframe_css_assets_edit',
+                                   'dynamic_placeholder': true,
+                                   'dynamic_placeholder_model_reference_field': 'model'}"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

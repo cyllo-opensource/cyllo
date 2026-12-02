@@ -70,6 +70,16 @@
                             <field name="quality_team_id"/>
                             <field name="user_id"/>
                             <field name="company_id"/>
+                            <field name="restrict_if_failed" invisible="1"/>
+                            <field name="is_failure_routed" invisible="1"/>
+                            <field name="failure_location_id"
+                                   invisible="state != 'fail'"
+                                   readonly="is_failure_routed"/>
+                            <field name="failed_qty"
+                                   invisible="state != 'fail' or not restrict_if_failed"
+                                   readonly="is_failure_routed"/>
+                            <field name="failure_move_id"
+                                   invisible="not is_failure_routed"/>
                         </group>
                     </group>
                     <notebook>
@@ -155,6 +165,48 @@
             </form>
         </field>
     </record>
+
+
+    <record id="view_quality_check_line_tree" model="ir.ui.view">
+        <field name="name">view.quality.check.line.tree</field>
+        <field name="model">quality.check.line</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="inspection_action_id"/>
+                <field name="inspection_type_id" options="{'no_create': True, 'no_create_edit': True}"/>
+                <field name="measure_start" invisible="measure_start == 0 and measure_end == 0"/>
+                <field name="measure_end" invisible="measure_start == 0 and measure_end == 0"/>
+                <field name="unit_id" invisible="measure_start == 0 and measure_end == 0"/>
+                <field name="blocked_by_id"/>
+                <field name="unit_value"
+                       widget="MeasureUOM"/>
+                <field name="note" widget="view_qc_note"/>
+                <field name="is_checked"
+                       column_invisible="1"/>
+                <field name="id" column_invisible="1"/>
+                <field name="quality_check_id"
+                       column_invisible="1"/>
+                <field name="quality_control_id"
+                       column_invisible="1"/>
+                <field name="is_pass" column_invisible="1"/>
+                <field name="is_alert"
+                       column_invisible="1"/>
+                <field name="instruction"
+                       column_invisible="1"/>
+                <field name="value" column_invisible="1"/>
+                <field name="status" widget="qc_badge"
+                       decoration-success="status == 'pass'"
+                       decoration-danger="status == 'fail'"/>
+                <widget name="check_quality_action"/>
+                <button name="action_create_alert"
+                        class="btn btn-primary"
+                        string="Create Alert"
+                        type="object"
+                        invisible="status != 'fail' or is_alert"/>
+            </tree>
+        </field>
+    </record>
+
 
 
 

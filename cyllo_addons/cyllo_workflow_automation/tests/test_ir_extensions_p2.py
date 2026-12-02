@@ -24,7 +24,7 @@ from odoo.tests.common import TransactionCase
 
 class TestIrExtensionsP2(TransactionCase):
     """Phase-2 tests for IR extensions and additional data functions:
-    schedule, onchange, loop, and approval_cron seeded records."""
+    schedule, onchange, and loop seeded records."""
 
     # ───────────────────── workflowCard still works ─────────────────────────────
 
@@ -105,20 +105,6 @@ class TestIrExtensionsP2(TransactionCase):
             [('func_name', 'like', 'loop')], limit=1
         )
         self.assertTrue(func, "Loop work.function not found")
-
-    # ─────────────────── approval_cron.xml seeded record ────────────────────────
-
-    def test_10_approval_cron_record_installed(self):
-        """approval_cron.xml installs at least one ir.cron for approval timeouts."""
-        # approval_cron.xml typically seeds an ir.cron; look for it by name pattern
-        cron = self.env['ir.cron'].sudo().search(
-            [('name', 'ilike', 'approval')], limit=1
-        )
-        self.assertTrue(
-            cron,
-            "No ir.cron with 'approval' in name found — approval_cron.xml may not be loaded"
-        )
-
     # ─────────────── default image still SVG ────────────────────────────────────
 
     def test_11_default_image_is_svg_in_phase2(self):
@@ -166,13 +152,6 @@ class TestIrExtensionsP2(TransactionCase):
             'view_mode': 'workflowCard',
         })
         self.assertEqual(entry.view_mode, 'workflowCard')
-
-    def test_14_approval_trigger_model_installed(self):
-        """workflow.approval.trigger model is registered in phase-2."""
-        model = self.env['ir.model'].search(
-            [('model', '=', 'workflow.approval.trigger')], limit=1
-        )
-        self.assertTrue(model, "workflow.approval.trigger model not registered")
 
     def test_15_webhook_response_processor_model_installed(self):
         """webhook.response.processor AbstractModel is registered in the ORM registry."""

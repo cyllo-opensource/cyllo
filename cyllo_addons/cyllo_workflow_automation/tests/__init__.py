@@ -19,8 +19,8 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-from . import test_work_function_p2
-from . import test_node_struct_p2
-from . import test_work_auto_p2
-from . import test_security_p2
 from . import test_ir_extensions_p2
+from . import test_node_struct_p2
+from . import test_security_p2
+from . import test_work_auto_p2
+from . import test_work_function_p2

@@ -138,7 +138,7 @@ class SalaryCalculator(models.TransientModel):
                         'start_date': fields.Date.today().replace(day=1),
                         'to_date': fields.Date.today(),
                     })
-                    payslip._onchange_employee_id()
+                    payslip._prepare_payslip_computation()
                     line_values = payslip._get_payslip_lines([contract.id],
                                                              payslip)
 
@@ -232,7 +232,7 @@ class SalaryCalculator(models.TransientModel):
                         'start_date': fields.Date.today().replace(day=1),
                         'to_date': fields.Date.today(),
                     })
-                    temp_payslip._onchange_employee_id()
+                    temp_payslip._prepare_payslip_computation()
                     line_values = temp_payslip._get_payslip_lines(
                         [emp_contract.id], temp_payslip)
 

@@ -12,11 +12,12 @@ patch(ActionContainer.prototype,{
             showMenuSidebar: true,
             isPromptDialog: false,
         });
-            onRendered(() => {
-            if(this.info.componentProps?.action?.tag == 'PromptDialog'){
-                this.props.updateState("isAI", true);
+        onRendered(() => {
+            const isAI = this.info?.componentProps?.action?.tag === 'PromptDialog';
+            if (this.props.isAI !== isAI && this.props.updateState) {
+                this.props.updateState("isAI", isAI);
             }
-        })
+        });
     }
 })
 ActionContainer.props = {

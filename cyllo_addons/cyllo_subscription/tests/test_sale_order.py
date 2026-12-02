@@ -39,7 +39,7 @@ class TestSaleOrder(TestCylloSubscription):
             'product_uom_qty': 1,
             'price_unit': 50.0,
             'time_based_price_id': self.time_based.id,
-            'trial_end': '2025-11-30',
+            'trial_end': fields.Datetime.now() + relativedelta(days=30),
         })
         initial_subscription_order_count = self.env['subscription.order'].search_count([])
         self.sale_order3.action_confirm()

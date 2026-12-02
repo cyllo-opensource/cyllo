@@ -66,6 +66,17 @@ class ReportThumbnailController(http.Controller):
 
         return {'success': False, 'error': 'Report not found'}
 
+    def _pdf_to_thumbnail_base64(self, pdf_content):
+        """Convert page 0 of a PDF document to a JPEG base64 string using PyMuPDF (fitz)."""
+        import fitz
+        doc = fitz.open("pdf", pdf_content)
+        page = doc.load_page(0)
+        zoom = 0.5  # 50% scale
+        mat = fitz.Matrix(zoom, zoom)
+        pix = page.get_pixmap(matrix=mat, alpha=False)
+        img_data = pix.tobytes("jpeg", jpg_quality=70)
+        return base64.b64encode(img_data).decode('utf-8')
+
     @http.route('/cyllo_studio/generate_report_thumbnail', type='json', auth='user')
     def generate_report_thumbnail(self, report_id=None, record_id=None, **kwargs):
         """
@@ -106,23 +117,83 @@ class ReportThumbnailController(http.Controller):
             )._render_qweb_pdf(report_id, [record_id])
 
             # 2. Convert to Image using PyMuPDF (fitz)
-            doc = fitz.open("pdf", pdf_content)
-            page = doc.load_page(0)
-
-            # Scale down for thumbnail
-            zoom = 0.5  # 50% scale
-            mat = fitz.Matrix(zoom, zoom)
-            pix = page.get_pixmap(matrix=mat, alpha=False)
-
-            # Get JPEG data
-            img_data = pix.tobytes("jpeg", jpg_quality=70)
-
-            # Encode base64
-            img_base64 = base64.b64encode(img_data).decode('utf-8')
+            img_base64 = self._pdf_to_thumbnail_base64(pdf_content)
 
             # 3. Save to report
             report.write({'report_thumbnail': img_base64})
 
+            return {'success': True}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @http.route('/cyllo_studio/generate_email_thumbnail', type='json', auth='user')
+    def generate_email_thumbnail(self, template_id=None, record_id=None, **kwargs):
+        """
+        Generate a thumbnail for a mail.template by rendering its body_html to HTML,
+        converting to PDF, and rasterizing page 0 to a JPEG image.
+        """
+        self._check_studio_user()
+        if not template_id:
+            return {'success': False, 'error': 'Missing template_id'}
+
+        try:
+            import fitz
+        except ImportError:
+            return {'success': False, 'error': 'PyMuPDF (fitz) is not installed'}
+
+        Template = request.env['mail.template'].sudo()
+        template = Template.browse(int(template_id)).exists()
+        if not template:
+            return {'success': False, 'error': 'Template not found'}
+
+        # Render dynamic expressions against a sample record of the template's model if possible
+        rendered_html = ""
+        model_name = template.model
+        if model_name and not record_id:
+            sample = request.env[model_name].sudo().search([], limit=1)
+            if sample:
+                record_id = sample.id
+
+        if record_id and model_name:
+            try:
+                rendered_dict = template._render_field('body_html', [record_id])
+                rendered_html = rendered_dict.get(record_id, '')
+            except Exception:
+                rendered_html = template.body_html or ''
+        else:
+            rendered_html = template.body_html or ''
+
+        if not rendered_html:
+            return {'success': False, 'error': 'Empty template body'}
+
+        # Wrap in minimal HTML shell for wkhtmltopdf
+        html_shell = f"""<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8"/>
+    <style>
+        body {{
+            margin: 0;
+            padding: 16px;
+            font-family: Arial, sans-serif;
+            background-color: #ffffff;
+        }}
+    </style>
+</head>
+<body>
+    {rendered_html}
+</body>
+</html>"""
+
+        try:
+            # Convert HTML to PDF via Odoo native wkhtmltopdf engine
+            Report = request.env['ir.actions.report'].sudo()
+            pdf_content = Report._run_wkhtmltopdf([html_shell])
+
+            # Convert page 0 of PDF to thumbnail JPEG base64
+            img_base64 = self._pdf_to_thumbnail_base64(pdf_content)
+
+            template.write({'email_thumbnail': img_base64})
             return {'success': True}
         except Exception as e:
             return {'success': False, 'error': str(e)}

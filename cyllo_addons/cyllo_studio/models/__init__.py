@@ -27,9 +27,14 @@ from . import ir_http
 from . import ir_model
 from . import ir_model_access
 from . import ir_model_fields
+from . import ir_module
 from . import ir_qweb
 from . import ir_rule
 from . import ir_ui_menu
 from . import ir_ui_view
 from . import qr_pdf
 from . import report_template_library
+from . import studio_export
+from . import studio_approval_rule
+from . import mail_template
+from . import email_template_test

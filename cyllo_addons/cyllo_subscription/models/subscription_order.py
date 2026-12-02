@@ -19,14 +19,16 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-from dateutil.relativedelta import relativedelta
+import logging
 from itertools import groupby
 from operator import itemgetter
-import logging
+
+from dateutil.relativedelta import relativedelta
 
 from odoo import _, api, fields, models
-from odoo.tools import format_date
 from odoo.exceptions import ValidationError
+from odoo.tools import format_date
+
 
 _logger = logging.getLogger(__name__)
 
@@ -107,11 +109,11 @@ class SubscriptionOrder(models.Model):
             rec.invoice_count = self.env['account.move'].search_count(
                 [('subscription_order_id', '=', rec.id)])
 
-    @api.depends('state_subscription', 'state')
+    @api.depends('subscription_order_line_ids.subtotal', 'state_subscription', 'state')
     def _compute_recurring_revenue(self):
         """Compute the Monthly Recurring Revenue (MRR) based on active subscription lines."""
         for revenue in self:
-            revenue.recurring_revenue = revenue.subscription_order_line_ids.subtotal
+            revenue.recurring_revenue = sum(revenue.subscription_order_line_ids.mapped('subtotal'))
 
     def _compute_partner_street(self):
         """
@@ -624,11 +626,11 @@ class SubscriptionOrder(models.Model):
         delta = relativedelta(**{subscription_unit: duration})
         if not self.trial_end:
             self.trial_end = fields.datetime.today()
-        if self.renewal_date <= self.trial_end and self.invoice_count == 0:
+        if self.renewal_date <= self.trial_end and self.invoice_count == 0 and tbp.trial_unit and tbp.trial_period:
             period_start = self.trial_end - relativedelta(**{tbp.trial_unit: tbp.trial_period})
             period_end = self.trial_end
             new_renewal_date = period_end
-            duration_label="Trial"
+            duration_label = "Trial"
         else:
             period_start = self.renewal_date
             period_end = period_start + delta - relativedelta(days=1)
@@ -659,11 +661,12 @@ class SubscriptionOrder(models.Model):
             product_name = line.product_id.with_context(
                 lang=lang_code).display_name
             description = f"{product_name}\n{duration_label} {start_to_end}"
-            price = line.subtotal/line.quantity
+            qty = line.quantity if line.quantity else 1
+            price = line.subtotal / qty
             invoice_line_ids.append(fields.Command.create({
                 'product_id': line.product_id.id,
                 'name': description,
-                'quantity': line.quantity if line.quantity else 1,
+                'quantity': qty,
                 'price_unit': price,
                 'tax_ids': [fields.Command.set(line.tax_ids.ids)],
                 'sale_line_ids': [fields.Command.set([line.sale_order_line_id.id])] if line.sale_order_line_id else [],

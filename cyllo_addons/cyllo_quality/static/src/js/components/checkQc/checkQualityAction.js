@@ -43,8 +43,12 @@ export class CheckQualityAction extends Component {
             handleModalClose: this.handleModalClose.bind(this)
         })
     }
-    async handleModalClose() {
-        // todo: Need to check usecase and references
+    async handleModalClose(result) {
+        if (!result || !result.status) {
+            // The check was not validated, nothing changed on the server.
+            return;
+        }
+        this.env.searchModel?._notify();
     }
 }
 CheckQualityAction.template = "CheckQualityAction";

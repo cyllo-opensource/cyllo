@@ -33,6 +33,7 @@
 
 import { FormCompiler } from "@web/views/form/form_compiler";
 import { SIZES } from "@web/core/ui/ui_service";
+import { isStudioMode } from "@cyllo_studio/js/root/studio_utils";
 import { InnerGroup, OuterGroup, Group } from "@web/views/form/form_group/form_group";
 import { toStringExpression } from "@web/views/utils";
 import { useService } from "@web/core/utils/hooks";
@@ -272,6 +273,65 @@ export class CylloFormCompiler extends FormCompiler {
         super.setup();
         this.rpc = useService("rpc");
     }
+
+    /**
+     * Compile the whole form arch.
+     *
+     * `mail` patches `FormCompiler.compile` to lay the chatter out for end
+     * users: a right-hand sidebar on XXL screens, plus a second in-sheet copy
+     * that takes over when a file viewer is open. None of that lives in the
+     * arch being edited -- it is a runtime/viewport decision -- so the editor
+     * flattens it back to a single chatter pinned under the sheet. Ordinary
+     * forms are left alone: this compiler serves them too.
+     *
+     * @param {Element} node - Arch root.
+     * @param {Record<string, any>} params - Compilation parameters.
+     * @returns {Element} - Compiled form template.
+     */
+    compile(node, params) {
+        const compiled = super.compile(node, params);
+        if (isStudioMode()) {
+            this.pinChatterBelowSheet(compiled);
+        }
+        return compiled;
+    }
+
+    /**
+     * Force every chatter hook of a compiled form into the "below the sheet"
+     * layout and drop the conditional variants `mail` added.
+     *
+     * @param {Element} compiled - Compiled form template.
+     */
+    pinChatterBelowSheet(compiled) {
+        for (const hook of compiled.querySelectorAll(".o-mail-Form-chatter")) {
+            // The copy injected inside the sheet background next to a file
+            // viewer: conditional, and would render the chatter twice here.
+            if (hook.classList.contains("o-isInFormSheetBg")) {
+                hook.remove();
+                continue;
+            }
+            hook.classList.remove("o-aside");
+            // Marks a chatter the editor pinned under the sheet. `chatter.scss`
+            // keys its sizing off this: the overlay markup is NOT a Studio
+            // marker, since `chatter.xml` extends `mail.Chatter` in place and
+            // so reaches every chatter in the backend.
+            hook.classList.add("mt-4", "cy-studio-chatter-pinned");
+            // `t-attf-class` carries the `o-aside` switch, `t-if` hides the
+            // chatter whenever the file viewer takes its place.
+            hook.removeAttribute("t-attf-class");
+            hook.removeAttribute("t-if");
+            const chatter = hook.querySelector(
+                "t[t-component='__comp__.mailComponents.Chatter']"
+            );
+            if (chatter) {
+                setAttributes(chatter, {
+                    isChatterAside: "false",
+                    isInFormSheetBg: "false",
+                });
+            }
+        }
+    }
+
     /**
      * Compile a generic node.
      * Adds handling for invisible nodes, stripes, dynamic click events, and field extraction.
@@ -399,9 +459,15 @@ export class CylloFormCompiler extends FormCompiler {
         this.formView = el
         // localStorage.setItem('elouterHTML',this.formView.outerHTML)
         const sheetNode = el.querySelector("sheet");
-        const displayClasses = sheetNode
-            ? `d-flex {{ __comp__.uiService.size < ${SIZES.XXL} ? "flex-column" : "flex-nowrap h-100" }}`
-            : "d-block";
+        // In the editor the form is always a single column: sheet first,
+        // chatter last (see `pinChatterBelowSheet`). Ordinary forms keep core's
+        // viewport switch, which puts the chatter aside from XXL up.
+        let displayClasses = "d-block";
+        if (sheetNode) {
+            displayClasses = isStudioMode()
+                ? "d-flex flex-column"
+                : `d-flex {{ __comp__.uiService.size < ${SIZES.XXL} ? "flex-column" : "flex-nowrap h-100" }}`;
+        }
         const stateClasses =
             "{{ __comp__.props.record.dirty ? 'o_form_dirty' : !__comp__.props.record.isNew ? 'o_form_saved' : '' }}";
         const form = createElement("div", {

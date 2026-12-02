@@ -1,0 +1,788 @@
+/* ── Cyllo Studio — Export / Import Dialog (redesigned) ─────────────── */
+
+/* ── Design tokens (inherit from Cyllo theme where possible) ─────────── */
+$primary:       var(--primary, #7b8300);
+$primary-color: #7b8300;   // SCSS-native colour for rgba() calls
+$surface:       #f8f9fa;
+$surface-2:     #ffffff;
+$border:        #e2e8f0;
+$text-main:     #1e293b;
+$text-muted:    #64748b;
+$text-label:    #475569;
+$radius-sm:     6px;
+$radius-md:     10px;
+$radius-lg:     14px;
+$shadow-sm:     0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+$shadow-md:     0 4px 12px rgba(0,0,0,.10);
+$transition:    all .18s ease;
+
+/* ── Dialog wrapper ──────────────────────────────────────────────────── */
+.cy-ei-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 0 8px;
+    min-width: 0;
+    /* Constrain height so content scrolls inside the modal */
+    max-height: calc(85vh - 140px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+}
+
+/* ── Tab bar ─────────────────────────────────────────────────────────── */
+.cy-ei-tabs {
+    display: flex;
+    border-bottom: 2px solid $border;
+    gap: 2px;
+}
+
+.cy-ei-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 22px;
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    color: $text-muted;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: $transition;
+    border-radius: $radius-sm $radius-sm 0 0;
+
+    i { font-size: 17px; }
+
+    &:hover:not(.is-active) {
+        background: rgba($primary-color, .05);
+        color: $text-main;
+    }
+
+    &.is-active {
+        border-bottom-color: $primary;
+        color: $primary;
+    }
+}
+
+/* ── Tab panels ──────────────────────────────────────────────────────── */
+.cy-ei-tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* ── Generic section card ────────────────────────────────────────────── */
+.cy-ei-section {
+    border: 1px solid $border;
+    border-radius: $radius-md;
+    overflow: hidden;
+    background: $surface-2;
+    box-shadow: $shadow-sm;
+}
+
+.cy-ei-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: $surface;
+    border-bottom: 1px solid $border;
+    font-size: 13px;
+    font-weight: 700;
+    color: $text-main;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+
+    i { font-size: 15px; color: $primary; }
+
+    /* When used as accordion toggle button, hide the bottom border
+       while closed — class combination needs higher specificity */
+    &.cy-ei-section-header--btn {
+        border-bottom: none;
+    }
+}
+
+/* Collapsible header acts as button */
+.cy-ei-section-header--btn {
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    user-select: none;
+    transition: background .15s;
+
+    &:hover { background: #eef0f0; }
+
+    /* Re-apply bottom border only when the body is open */
+    &.is-open {
+        border-bottom: 1px solid $border;
+    }
+}
+
+.cy-ei-section--advanced .cy-ei-section-body {
+    border-top: 1px solid $border;
+}
+
+.cy-ei-chevron {
+    font-size: 18px !important;
+    color: $text-muted !important;
+    transition: transform .2s;
+    &.is-open { transform: rotate(180deg); }
+}
+
+.cy-ei-section-body {
+    padding: 14px;
+}
+
+/* ── Count badge on section header ───────────────────────────────────── */
+.cy-ei-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: $primary;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+/* ── Module Details grid ─────────────────────────────────────────────── */
+.cy-ei-details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+
+    @media (max-width: 560px) { grid-template-columns: 1fr; }
+}
+
+.cy-ei-field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cy-ei-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: $text-label;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.cy-ei-badge-auto {
+    font-size: 10px;
+    font-weight: 700;
+    color: $primary;
+    border: 1px solid $primary;
+    border-radius: 4px;
+    padding: 0 4px;
+    letter-spacing: .02em;
+    opacity: .8;
+}
+
+.cy-ei-input {
+    display: block;
+    width: 100%;
+    padding: 9px 13px;
+    border: 1.5px solid $border;
+    border-radius: $radius-sm;
+    font-size: 13.5px;
+    background: #fff;
+    color: $text-main;
+    transition: $transition;
+    box-shadow: 0 1px 2px rgba(0,0,0,.03);
+    outline: none;
+
+    &:focus {
+        border-color: $primary;
+        box-shadow: 0 0 0 3px rgba($primary-color, .14);
+    }
+
+    &--mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 13px; }
+
+    &--search { padding-left: 34px; }
+
+    /* --sm must not override the --search left-padding when both are applied */
+    &--sm { padding-top: 7px; padding-right: 10px; padding-bottom: 7px; font-size: 12.5px; }
+    &--sm:not(.cy-ei-input--search) { padding-left: 10px; }
+}
+
+/* ── Model chips ─────────────────────────────────────────────────────── */
+.cy-ei-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 10px;
+}
+
+.cy-ei-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px 4px 10px;
+    background: rgba($primary-color, .08);
+    border: 1px solid rgba($primary-color, .25);
+    border-radius: 20px;
+    font-size: 12.5px;
+    color: $text-main;
+    animation: cy-ei-chip-in .15s ease;
+}
+
+@keyframes cy-ei-chip-in {
+    from { transform: scale(.8); opacity: 0; }
+    to   { transform: scale(1);  opacity: 1; }
+}
+
+.cy-ei-chip-name { font-weight: 600; }
+
+.cy-ei-chip-model {
+    font-size: 11px;
+    color: $text-muted;
+}
+
+.cy-ei-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    color: $text-muted;
+    cursor: pointer;
+    padding: 0;
+    transition: background .15s, color .15s;
+
+    i { font-size: 13px; }
+
+    &:hover {
+        background: #fde8e8;
+        color: #c0392b;
+    }
+}
+
+/* ── Model search + dropdown ──────────────────────────────────────────── */
+.cy-ei-model-search {
+    position: relative;
+}
+
+.cy-ei-search-wrap {
+    position: relative;
+}
+
+.cy-ei-search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px;
+    color: $text-muted;
+    pointer-events: none;
+}
+
+.cy-ei-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1.5px solid $border;
+    border-radius: $radius-md;
+    box-shadow: $shadow-md;
+    z-index: 1050;
+    overflow: hidden;
+}
+
+.cy-ei-dropdown-inner {
+    max-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.cy-ei-dropdown-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 9px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background .12s;
+
+    &:last-child { border-bottom: none; }
+    &:hover { background: rgba($primary-color, .06); }
+}
+
+.cy-ei-dropdown-item-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: $text-main;
+}
+
+.cy-ei-dropdown-item-tech {
+    font-size: 11.5px;
+    color: $text-muted;
+    font-family: monospace;
+}
+
+.cy-ei-dropdown-empty {
+    padding: 14px;
+    text-align: center;
+    color: $text-muted;
+    font-size: 13px;
+
+    i { margin-right: 5px; }
+}
+
+/* ── What to Include toggles ─────────────────────────────────────────── */
+.cy-ei-include-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+    @media (max-width: 560px) { grid-template-columns: 1fr; }
+}
+
+.cy-ei-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    user-select: none;
+    /* Prevent <label> default wrapping behaviour from adding extra margin */
+    margin-bottom: 0;
+
+    &:hover { background: rgba($primary-color, .04); border-color: rgba($primary-color, .3); }
+
+    &--inline {
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        &:hover { background: transparent; border-color: transparent; }
+    }
+}
+
+.cy-ei-toggle-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.cy-ei-toggle-icon {
+    font-size: 16px;
+    color: $primary;
+    flex-shrink: 0;
+}
+
+.cy-ei-toggle-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: $text-main;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cy-ei-toggle-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: rgba($primary-color, .12);
+    color: $primary;
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.cy-ei-toggle-hint {
+    font-size: 11px;
+    color: $text-muted;
+    font-style: italic;
+    white-space: nowrap;
+}
+
+/* ── Toggle switch ───────────────────────────────────────────────────── */
+.cy-ei-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: #cbd5e1;
+    cursor: pointer;
+    transition: background .2s;
+
+    &--sm { width: 30px; height: 17px; border-radius: 9px; }
+
+    &.is-on { background: $primary; }
+}
+
+.cy-ei-switch-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform .2s;
+
+    .cy-ei-switch.is-on > & { transform: translateX(16px); }
+    .cy-ei-switch--sm > & { width: 11px; height: 11px; }
+    .cy-ei-switch--sm.is-on > & { transform: translateX(13px); }
+}
+
+/* ── Advanced section ────────────────────────────────────────────────── */
+.cy-ei-advanced-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cy-ei-include-all-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f1f5f9;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cy-ei-field-search-wrap {
+    position: relative;
+
+    /* Ensure icon is positioned correctly inside this wrapper too */
+    .cy-ei-search-icon {
+        font-size: 14px;
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: $text-muted;
+        pointer-events: none;
+    }
+
+    /* Ensure the input leaves room for the icon */
+    .cy-ei-input { padding-left: 34px; }
+}
+
+.cy-ei-model-fields-block {
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    overflow: hidden;
+}
+
+.cy-ei-model-fields-title {
+    padding: 7px 12px;
+    background: $surface;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: $text-label;
+    border-bottom: 1px solid $border;
+}
+
+/* Field chips grid */
+.cy-ei-fields-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.cy-ei-field-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border: 1px solid $border;
+    border-radius: 16px;
+    font-size: 12px;
+    color: $text-main;
+    cursor: pointer;
+    background: #fff;
+    transition: background .12s, border-color .12s, opacity .12s;
+    user-select: none;
+
+    &:hover:not(.is-excluded) {
+        border-color: $primary;
+        background: rgba($primary-color, .05);
+    }
+
+    &.is-excluded {
+        opacity: .45;
+        text-decoration: line-through;
+        background: #f1f5f9;
+        border-style: dashed;
+
+        &:hover { opacity: .65; }
+    }
+}
+
+.cy-ei-field-chip-str {
+    font-weight: 500;
+}
+
+.cy-ei-field-chip-name {
+    font-family: monospace;
+    font-size: 10.5px;
+    color: $text-muted;
+}
+
+.cy-ei-field-chip-eye {
+    font-size: 12px;
+    color: $text-muted;
+    flex-shrink: 0;
+
+    .is-excluded & { color: #aaa; }
+}
+
+.cy-ei-fields-empty {
+    font-size: 12.5px;
+    color: $text-muted;
+    font-style: italic;
+    padding: 6px 2px;
+}
+
+/* ── Warnings ─────────────────────────────────────────────────────────── */
+.cy-ei-warnings {
+    padding: 12px 14px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: $radius-sm;
+    color: #78350f;
+    font-size: 12.5px;
+}
+
+.cy-ei-warnings__header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 7px;
+    i { font-size: 16px; }
+}
+
+.cy-ei-warnings__list {
+    margin: 0;
+    padding-left: 18px;
+
+    li { margin-bottom: 3px; }
+}
+
+/* ── Import: Drop Zone ────────────────────────────────────────────────── */
+.cy-ei-drop-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 36px 24px;
+    border: 2px dashed #cbd5e1;
+    border-radius: $radius-lg;
+    background: $surface;
+    cursor: pointer;
+    transition: border-color .18s, background .18s;
+    text-align: center;
+
+    &:hover,
+    &.is-dragging {
+        border-color: $primary;
+        background: rgba($primary-color, .04);
+    }
+
+    &.has-file {
+        border-style: solid;
+        border-color: rgba($primary-color, .4);
+        background: rgba($primary-color, .04);
+    }
+}
+
+.cy-ei-drop-icon {
+    font-size: 42px;
+    color: #94a3b8;
+    line-height: 1;
+
+    .is-dragging & { color: $primary; transform: scale(1.1); }
+    &--file { color: $primary; }
+}
+
+.cy-ei-drop-primary {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: $text-main;
+}
+
+.cy-ei-drop-filename {
+    font-family: monospace;
+    font-size: 13px;
+    color: $primary;
+}
+
+.cy-ei-drop-secondary {
+    margin: 0;
+    font-size: 12px;
+    color: $text-muted;
+}
+
+/* ── Import: Preview panel ────────────────────────────────────────────── */
+.cy-ei-preview {
+    border: 1px solid $border;
+    border-radius: $radius-md;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: $shadow-sm;
+}
+
+.cy-ei-preview-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: $surface;
+    border-bottom: 1px solid $border;
+    font-size: 13px;
+    color: $text-label;
+
+    i { font-size: 16px; color: $primary; }
+}
+
+.cy-ei-preview-grid {
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cy-ei-preview-row {
+    display: flex;
+    gap: 10px;
+    font-size: 12.5px;
+}
+
+.cy-ei-preview-key {
+    min-width: 80px;
+    font-weight: 600;
+    color: $text-label;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: .04em;
+    padding-top: 1px;
+}
+
+.cy-ei-preview-val {
+    color: $text-main;
+    word-break: break-all;
+
+    &--mono { font-family: monospace; font-size: 12px; color: $primary; }
+}
+
+/* ── Import: Conflict radios ──────────────────────────────────────────── */
+.cy-ei-conflict-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cy-ei-radio-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid $border;
+    border-radius: $radius-sm;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+
+    input[type="radio"] {
+        margin-top: 2px;
+        accent-color: $primary;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+
+    &:hover { background: rgba($primary-color, .04); border-color: rgba($primary-color, .3); }
+}
+
+.cy-ei-radio-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: $text-main;
+}
+
+.cy-ei-radio-desc {
+    display: block;
+    font-size: 12px;
+    color: $text-muted;
+    margin-top: 2px;
+}
+
+/* ── Result message ───────────────────────────────────────────────────── */
+.cy-ei-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: $radius-sm;
+    font-size: 13.5px;
+    font-weight: 500;
+
+    i { font-size: 20px; flex-shrink: 0; }
+
+    &--ok {
+        background: #d1fae5;
+        color: #065f46;
+        border: 1px solid #6ee7b7;
+    }
+
+    &--err {
+        background: #fee2e2;
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+    }
+}
+
+/* ── Footer ───────────────────────────────────────────────────────────── */
+/* The Dialog footer slot uses .modal-footer flex; we inject a summary on the left */
+.cy-ei-footer-summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: $text-muted;
+    flex: none;
+    max-width: 55%;
+    overflow: hidden;
+
+    i { font-size: 14px; flex-shrink: 0; }
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.cy-ei-btn-export {
+    white-space: nowrap;
+}

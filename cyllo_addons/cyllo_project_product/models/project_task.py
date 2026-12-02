@@ -31,7 +31,8 @@ class ProjectTask(models.Model):
         related='project_id.allow_task_products'
     )
     allow_extra_quotations = fields.Boolean(
-        related='project_id.allow_extra_quotations'
+        related='project_id.allow_extra_quotations',
+        string="Allow Extra Quotations",
     )
     extra_quotation_ids = fields.One2many(
         'sale.order', 'task_id',
@@ -57,7 +58,7 @@ class ProjectTask(models.Model):
         """Open the product catalog for the selected sales order or quotation."""
         self.ensure_one()
         if not self.related_sale_order_id:
-            raise ValidationError("Choose a Sale order or Quotation to consume the Products.")
+            raise ValidationError(_("Choose a Sale order or Quotation to consume the Products."))
 
         return self.related_sale_order_id.with_context(
             {},

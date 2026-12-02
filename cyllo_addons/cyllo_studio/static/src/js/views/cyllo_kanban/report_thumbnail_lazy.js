@@ -1,52 +1,70 @@
 /** @odoo-module **/
 
 /**
- * Lazy report thumbnail generation.
+ * Lazy report & email template thumbnail generation.
  *
- * The report kanban (ir.actions.report, js_class="n_kanban") shows a
- * placeholder image until `report_thumbnail` is set. Generating a thumbnail
- * means rendering a full QWeb PDF and converting it to an image server-side,
- * which is expensive. Instead of generating every missing thumbnail up
- * front, this patches the stock KanbanRecord so each report card only
- * requests its thumbnail once it actually scrolls into view, and never
- * asks again in the same session if the report has no records to render.
+ * The report kanban (ir.actions.report) and email template kanban (mail.template),
+ * both using js_class="n_kanban", show a placeholder image until their thumbnail
+ * field is set. Generating a thumbnail requires rendering and converting server-side,
+ * which is expensive. Instead of generating every missing thumbnail up front,
+ * this patches KanbanRecord so each card only requests its thumbnail once it
+ * actually scrolls into view, and never asks again in the same session if generation
+ * fails or has no sample records.
  */
 import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
 import { KanbanRecord } from "@web/views/kanban/kanban_record";
 import { onMounted, onWillUnmount } from "@odoo/owl";
 
-const SKIP_KEY = "cyllo_report_thumbnail_skip";
+const THUMBNAIL_MODELS = {
+    "ir.actions.report": {
+        field: "report_thumbnail",
+        wrapperSelector: ".cyllo_report_thumbnail_wrapper img",
+        endpoint: "/cyllo_studio/generate_report_thumbnail",
+        getParams: (id) => ({ report_id: id }),
+        getImageUrl: (id) => `/web/image/ir.actions.report/${id}/report_thumbnail?unique=${Date.now()}`,
+        skipKey: "cyllo_report_thumbnail_skip",
+    },
+    "mail.template": {
+        field: "email_thumbnail",
+        wrapperSelector: ".cyllo_email_thumbnail_wrapper img, .cyllo_report_thumbnail_wrapper img",
+        endpoint: "/cyllo_studio/generate_email_thumbnail",
+        getParams: (id) => ({ template_id: id }),
+        getImageUrl: (id) => `/web/image/mail.template/${id}/email_thumbnail?unique=${Date.now()}`,
+        skipKey: "cyllo_email_thumbnail_skip",
+    },
+};
 
-function getSkipSet() {
+function getSkipSet(skipKey) {
     try {
-        return new Set(JSON.parse(sessionStorage.getItem(SKIP_KEY) || "[]"));
+        return new Set(JSON.parse(sessionStorage.getItem(skipKey) || "[]"));
     } catch {
         return new Set();
     }
 }
 
-function addSkip(reportId) {
-    const skip = getSkipSet();
-    skip.add(reportId);
-    sessionStorage.setItem(SKIP_KEY, JSON.stringify([...skip]));
+function addSkip(skipKey, id) {
+    const skip = getSkipSet(skipKey);
+    skip.add(id);
+    sessionStorage.setItem(skipKey, JSON.stringify([...skip]));
 }
 
 patch(KanbanRecord.prototype, {
     setup() {
         super.setup();
-        if (this.props.record.resModel !== "ir.actions.report") {
+        const modelConfig = THUMBNAIL_MODELS[this.props.record?.resModel];
+        if (!modelConfig) {
             return;
         }
         this.thumbnailRpc = useService("rpc");
         let observer = null;
         onMounted(() => {
             const record = this.props.record;
-            const reportId = record.resId;
-            if (!reportId || record.data.report_thumbnail || getSkipSet().has(reportId)) {
+            const resId = record.resId;
+            if (!resId || record.data[modelConfig.field] || getSkipSet(modelConfig.skipKey).has(resId)) {
                 return;
             }
-            const img = this.rootRef.el?.querySelector(".cyllo_report_thumbnail_wrapper img");
+            const img = this.rootRef.el?.querySelector(modelConfig.wrapperSelector);
             if (!img) {
                 return;
             }
@@ -56,15 +74,15 @@ patch(KanbanRecord.prototype, {
                         return;
                     }
                     observer.disconnect();
-                    this.thumbnailRpc("/cyllo_studio/generate_report_thumbnail", { report_id: reportId })
+                    this.thumbnailRpc(modelConfig.endpoint, modelConfig.getParams(resId))
                         .then((res) => {
                             if (res && res.success) {
-                                img.src = `/web/image/ir.actions.report/${reportId}/report_thumbnail?unique=${Date.now()}`;
+                                img.src = modelConfig.getImageUrl(resId);
                             } else {
-                                addSkip(reportId);
+                                addSkip(modelConfig.skipKey, resId);
                             }
                         })
-                        .catch(() => addSkip(reportId));
+                        .catch(() => addSkip(modelConfig.skipKey, resId));
                 },
                 { rootMargin: "150px", threshold: 0.1 }
             );

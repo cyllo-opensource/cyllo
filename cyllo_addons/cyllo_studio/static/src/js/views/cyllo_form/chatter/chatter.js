@@ -25,6 +25,7 @@ import { Chatter } from "@mail/core/web/chatter";
 import {ChatterDialog} from'./chatter_dialog';
 import {  onMounted } from "@odoo/owl";
 import {_t} from "@web/core/l10n/translation";
+import {isStudioMode} from "@cyllo_studio/js/root/studio_utils";
 
 Chatter.props = [...Chatter.props, 'cyXpath?']
 
@@ -40,6 +41,18 @@ patch(Chatter.prototype, {
       onMounted(() => {
         const preview = document.querySelector('o_attachment_preview')
       })
+    },
+    /**
+     * Whether the chatter is being shown on the Studio editing canvas.
+     *
+     * `chatter.xml` extends `mail.Chatter` in place, so this patch and its
+     * template additions reach every chatter in the backend. Anything that only
+     * makes sense while editing a view has to be guarded with this.
+     *
+     * @returns {boolean} True when the editor is open.
+     */
+    get isStudioEditor() {
+        return isStudioMode();
     },
     /**
      * Handle click event to remove Chatter

@@ -29,6 +29,9 @@ import {
 import {
     validateEdit
 } from "@cyllo_studio/js/root/studio_wrapper";
+import {
+    isStudioMode
+} from "@cyllo_studio/js/root/studio_utils";
 
 
 patch(ViewButton.prototype, {
@@ -39,8 +42,8 @@ patch(ViewButton.prototype, {
             labelReadOnly: false,
             isEditingButton: false,
             isEditingSmartButton: false,
-            isStudioEdit : false,
-            isEditingNewButton :false,
+            isStudioEdit: false,
+            isEditingNewButton: false,
         });
 
         this.rpc = useService("rpc");
@@ -69,18 +72,34 @@ patch(ViewButton.prototype, {
     async onClick(ev) {
         const notification = this.notification || useService("notification");
 
+        if (!isStudioMode()) {
+            return super.onClick(ev);
+        }
+
+        if (ev.target.closest('.o_dialog, .modal-dialog')) {
+            return super.onClick(ev);
+        }
+
+        // Access groups are configuration records used by Studio itself. Their
+        // create/open buttons must continue through Odoo's normal action
+        // handler instead of opening Studio button properties.
+        const resModel = this.props.record?.resModel || this.props.resModel;
+        if (resModel === "res.groups") {
+            return super.onClick(ev);
+        }
+
         if (
             !validateEdit(this.state, notification, "isEditingSmartButton", "Smart Button")
         ) {
             return;
         }
         this.state.isEditingButton = true;
-        this.env.bus.trigger('BUTTON_EDIT_STARTED',{
-             isEditingButton : this.state.isEditingButton
+        this.env.bus.trigger('BUTTON_EDIT_STARTED', {
+            isEditingButton: this.state.isEditingButton
         });
         this.state.isEditingNewButton = true;
-        this.env.bus.trigger('NEW_BUTTON_EDIT_STARTED',{
-             isEditingNewButton : this.state.isEditingNewButton
+        this.env.bus.trigger('NEW_BUTTON_EDIT_STARTED', {
+            isEditingNewButton: this.state.isEditingNewButton
         });
 
         const buttonEl = ev.target.closest('.cy-listBtn');
@@ -173,7 +192,7 @@ patch(ViewButton.prototype, {
         } else {
             this.env.bus.trigger("BUTTON_DETAILS", {
                 type: "ButtonProperties",
-                create : false,
+                create: false,
                 newButton: false,
                 ...buttonProperties,
 

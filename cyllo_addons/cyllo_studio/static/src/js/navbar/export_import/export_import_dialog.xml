@@ -1,0 +1,509 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates id="template" xml:space="preserve">
+    <t t-name="cyllo_studio.StudioExportImportDialog">
+        <Dialog title="'Export / Import Studio Module'" size="'lg'">
+            <t t-set-slot="default">
+                <div class="cy-ei-dialog">
+
+                    <!-- ── Tab bar ──────────────────────────────────────── -->
+                    <div class="cy-ei-tabs">
+                        <button
+                            class="cy-ei-tab"
+                            t-att-class="state.activeTab === 'export' ? 'is-active' : ''"
+                            t-on-click="() => this.setTab('export')"
+                        >
+                            <i class="ri-upload-cloud-2-line"/>
+                            Export
+                        </button>
+                        <button
+                            class="cy-ei-tab"
+                            t-att-class="state.activeTab === 'import' ? 'is-active' : ''"
+                            t-on-click="() => this.setTab('import')"
+                        >
+                            <i class="ri-download-cloud-2-line"/>
+                            Import
+                        </button>
+                    </div>
+
+                    <!-- ════════════════════════════════════════════════ -->
+                    <!-- ── EXPORT TAB ────────────────────────────────── -->
+                    <!-- ════════════════════════════════════════════════ -->
+                    <div t-if="state.activeTab === 'export'" class="cy-ei-tab-panel">
+
+                        <!-- ── Section: Module Details ─────────────── -->
+                        <div class="cy-ei-section">
+                            <div class="cy-ei-section-header">
+                                <i class="ri-puzzle-line"/>
+                                <span>Module Details</span>
+                            </div>
+                            <div class="cy-ei-section-body cy-ei-details-grid">
+                                <div class="cy-ei-field-row">
+                                    <label class="cy-ei-label" for="cy_ei_display_name">Display Name</label>
+                                    <input
+                                        id="cy_ei_display_name"
+                                        type="text"
+                                        class="cy-ei-input"
+                                        placeholder="My Studio Module"
+                                        t-model="state.moduleDisplayName"
+                                    />
+                                </div>
+                                <div class="cy-ei-field-row">
+                                    <label class="cy-ei-label" for="cy_ei_tech_name">
+                                        Technical Name
+                                        <span class="cy-ei-badge-auto">auto</span>
+                                    </label>
+                                    <input
+                                        id="cy_ei_tech_name"
+                                        type="text"
+                                        class="cy-ei-input cy-ei-input--mono"
+                                        placeholder="cyllo_export_…"
+                                        t-model="state.moduleTechnicalName"
+                                        readonly="readonly"
+                                    />
+                                </div>
+                                <div class="cy-ei-field-row">
+                                    <label class="cy-ei-label" for="cy_ei_version">Version</label>
+                                    <input
+                                        id="cy_ei_version"
+                                        type="text"
+                                        class="cy-ei-input"
+                                        placeholder="1.0.0"
+                                        t-model="state.moduleVersion"
+                                    />
+                                </div>
+                                <div class="cy-ei-field-row">
+                                    <label class="cy-ei-label" for="cy_ei_author">Author</label>
+                                    <input
+                                        id="cy_ei_author"
+                                        type="text"
+                                        class="cy-ei-input"
+                                        placeholder="Cyllo"
+                                        t-model="state.moduleAuthor"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ── Section: Models ─────────────────────── -->
+                        <div class="cy-ei-section">
+                            <div class="cy-ei-section-header">
+                                <i class="ri-database-2-line"/>
+                                <span>Models</span>
+                                <span class="cy-ei-count-badge" t-if="state.selectedModels.length > 0">
+                                    <t t-esc="state.selectedModels.length"/>
+                                </span>
+                            </div>
+                            <div class="cy-ei-section-body">
+                                <!-- Chips -->
+                                <div class="cy-ei-chips" t-if="state.selectedModels.length > 0">
+                                    <t t-foreach="state.selectedModels" t-as="sm" t-key="sm.model">
+                                        <div class="cy-ei-chip">
+                                            <span class="cy-ei-chip-name"><t t-esc="sm.name"/></span>
+                                            <span class="cy-ei-chip-model">(<t t-esc="sm.model"/>)</span>
+                                            <button
+                                                class="cy-ei-chip-remove"
+                                                t-on-click="() => this.removeModel(sm.model)"
+                                                title="Remove"
+                                            >
+                                                <i class="ri-close-line"/>
+                                            </button>
+                                        </div>
+                                    </t>
+                                </div>
+                                <!-- Search-add -->
+                                <div class="cy-ei-model-search position-relative">
+                                    <div class="cy-ei-search-wrap">
+                                        <i class="ri-search-line cy-ei-search-icon"/>
+                                        <input
+                                            type="text"
+                                            class="cy-ei-input cy-ei-input--search"
+                                            placeholder="Search and add a model…"
+                                            t-model="state.modelSearchQuery"
+                                            t-on-focus="onModelSearchFocus"
+                                            t-on-blur="onModelSearchBlur"
+                                        />
+                                    </div>
+                                    <div t-if="state.modelDropdownOpen" class="cy-ei-dropdown">
+                                        <div class="cy-ei-dropdown-inner">
+                                            <t t-foreach="filteredModelDropdown" t-as="m" t-key="m.id">
+                                                <div
+                                                    class="cy-ei-dropdown-item"
+                                                    t-on-mousedown.prevent="() => this.onModelSelect(m.model)"
+                                                >
+                                                    <span class="cy-ei-dropdown-item-name"><t t-esc="m.name"/></span>
+                                                    <span class="cy-ei-dropdown-item-tech"><t t-esc="m.model"/></span>
+                                                </div>
+                                            </t>
+                                            <div t-if="filteredModelDropdown.length === 0" class="cy-ei-dropdown-empty">
+                                                <i class="ri-search-2-line"/> No models found
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ── Section: What to Include ────────────── -->
+                        <div class="cy-ei-section">
+                            <div class="cy-ei-section-header">
+                                <i class="ri-checkbox-multiple-line"/>
+                                <span>What to Include</span>
+                            </div>
+                            <div class="cy-ei-section-body cy-ei-include-grid">
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-function-add-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Custom Fields</span>
+                                        <span class="cy-ei-toggle-count" t-if="countCustomFields > 0">
+                                            <t t-esc="countCustomFields"/>
+                                        </span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeCustomFields ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeCustomFields = !this.state.includeCustomFields; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-layout-4-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Studio Views</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeStudioViews ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeStudioViews = !this.state.includeStudioViews; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-file-chart-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Reports</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeReports ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeReports = !this.state.includeReports; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-mail-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Email Templates</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeEmailTemplates ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeEmailTemplates = !this.state.includeEmailTemplates; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-shield-check-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Access Rights</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeAccessRights ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeAccessRights = !this.state.includeAccessRights; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-git-pull-request-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Record Rules</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeRecordRules ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeRecordRules = !this.state.includeRecordRules; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                                <label class="cy-ei-toggle-row">
+                                    <div class="cy-ei-toggle-meta">
+                                        <i class="ri-table-line cy-ei-toggle-icon"/>
+                                        <span class="cy-ei-toggle-label">Data Records</span>
+                                        <span class="cy-ei-toggle-hint">user-created rows</span>
+                                    </div>
+                                    <div
+                                        class="cy-ei-switch"
+                                        t-att-class="state.includeDataRecords ? 'is-on' : ''"
+                                        t-on-click="() => { this.state.includeDataRecords = !this.state.includeDataRecords; }"
+                                    ><div class="cy-ei-switch-knob"/></div>
+                                </label>
+
+                            </div>
+                        </div>
+
+                        <!-- ── Section: Advanced (collapsible) ──────── -->
+                        <div class="cy-ei-section cy-ei-section--advanced">
+                            <button
+                                class="cy-ei-section-header cy-ei-section-header--btn"
+                                t-att-class="state.advancedOpen ? 'is-open' : ''"
+                                t-on-click="() => { this.state.advancedOpen = !this.state.advancedOpen; }"
+                            >
+                                <i class="ri-settings-3-line"/>
+                                <span>Advanced</span>
+                                <i
+                                    class="cy-ei-chevron ri-arrow-down-s-line"
+                                    t-att-class="state.advancedOpen ? 'is-open' : ''"
+                                    style="margin-left:auto"
+                                />
+                            </button>
+                            <div class="cy-ei-section-body cy-ei-advanced-body" t-if="state.advancedOpen">
+
+                                <!-- Include-all switch -->
+                                <div class="cy-ei-include-all-row">
+                                    <span class="cy-ei-label">Field exclusion scope</span>
+                                    <label class="cy-ei-toggle-row cy-ei-toggle-row--inline">
+                                        <span class="cy-ei-toggle-label">
+                                            <t t-if="state.includeAllFields">All model fields</t>
+                                            <t t-else="">Studio fields only</t>
+                                        </span>
+                                        <div
+                                            class="cy-ei-switch cy-ei-switch--sm"
+                                            t-att-class="state.includeAllFields ? 'is-on' : ''"
+                                            t-on-click="() => { this.state.includeAllFields = !this.state.includeAllFields; }"
+                                        ><div class="cy-ei-switch-knob"/></div>
+                                    </label>
+                                </div>
+
+                                <!-- Per-model field exclusion -->
+                                <t t-if="state.selectedModels.length > 0">
+                                    <div class="cy-ei-field-search-wrap">
+                                        <i class="ri-search-line cy-ei-search-icon"/>
+                                        <input
+                                            type="text"
+                                            class="cy-ei-input cy-ei-input--search cy-ei-input--sm"
+                                            placeholder="Filter fields…"
+                                            t-model="state.fieldSearchQuery"
+                                        />
+                                    </div>
+                                    <t t-foreach="state.selectedModels" t-as="sm" t-key="sm.model">
+                                        <div class="cy-ei-model-fields-block">
+                                            <div class="cy-ei-model-fields-title">
+                                                <t t-esc="sm.name"/>
+                                                <span class="text-muted ms-1 small">(<t t-esc="sm.model"/>)</span>
+                                            </div>
+                                            <div class="cy-ei-fields-grid">
+                                                <t t-foreach="visibleFields(sm)" t-as="f" t-key="f.name">
+                                                    <div
+                                                        class="cy-ei-field-chip"
+                                                        t-att-class="isFieldExcluded(sm, f.name) ? 'is-excluded' : ''"
+                                                        t-on-click="() => this.toggleFieldExclusion(sm.model, f.name)"
+                                                        t-att-title="f.name"
+                                                    >
+                                                        <span class="cy-ei-field-chip-str"><t t-esc="f.string"/></span>
+                                                        <span class="cy-ei-field-chip-name"><t t-esc="f.name"/></span>
+                                                        <i
+                                                            t-att-class="isFieldExcluded(sm, f.name) ? 'ri-eye-off-line' : 'ri-eye-line'"
+                                                            class="cy-ei-field-chip-eye"
+                                                        />
+                                                    </div>
+                                                </t>
+                                                <div
+                                                    t-if="visibleFields(sm).length === 0"
+                                                    class="cy-ei-fields-empty"
+                                                >
+                                                    <t t-if="!state.includeAllFields">
+                                                        No Studio custom fields on this model.
+                                                    </t>
+                                                    <t t-else="">No fields match the filter.</t>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </t>
+                                <div t-else="" class="cy-ei-fields-empty">
+                                    Add at least one model to configure field exclusions.
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <!-- ── Export warnings ──────────────────────── -->
+                        <div t-if="state.exportWarnings.length" class="cy-ei-warnings">
+                            <div class="cy-ei-warnings__header">
+                                <i class="ri-alert-line"/>
+                                <strong><t t-esc="state.exportWarnings.length"/> warning(s) — see warnings.txt in the zip</strong>
+                            </div>
+                            <ul class="cy-ei-warnings__list">
+                                <t t-foreach="state.exportWarnings" t-as="w" t-key="w_index">
+                                    <li><t t-esc="w"/></li>
+                                </t>
+                            </ul>
+                        </div>
+
+                    </div><!-- /export tab panel -->
+
+                    <!-- ════════════════════════════════════════════════ -->
+                    <!-- ── IMPORT TAB ────────────────────────────────── -->
+                    <!-- ════════════════════════════════════════════════ -->
+                    <div t-if="state.activeTab === 'import'" class="cy-ei-tab-panel">
+
+                        <!-- ── Drop Zone ───────────────────────────── -->
+                        <div
+                            class="cy-ei-drop-zone"
+                            t-att-class="state.importDragging ? 'is-dragging' : (state.importFile ? 'has-file' : '')"
+                            t-on-dragover="onDropZoneDragOver"
+                            t-on-dragleave="onDropZoneDragLeave"
+                            t-on-drop="onDropZoneDrop"
+                            t-on-click="onDropZoneClick"
+                        >
+                            <input
+                                id="cy_ei_file_input"
+                                type="file"
+                                accept=".zip"
+                                style="display:none"
+                                t-on-change="onFileChange"
+                            />
+                            <t t-if="!state.importFile">
+                                <i class="ri-folder-zip-line cy-ei-drop-icon"/>
+                                <p class="cy-ei-drop-primary">Drag &amp; drop a .zip here</p>
+                                <p class="cy-ei-drop-secondary">or click to browse</p>
+                            </t>
+                            <t t-else="">
+                                <i class="ri-file-zip-line cy-ei-drop-icon cy-ei-drop-icon--file"/>
+                                <p class="cy-ei-drop-primary cy-ei-drop-filename"><t t-esc="state.importFilename"/></p>
+                                <p class="cy-ei-drop-secondary">Click to change file</p>
+                            </t>
+                        </div>
+
+                        <!-- ── Validation Preview ──────────────────── -->
+                        <div t-if="state.importPreview" class="cy-ei-preview">
+                            <div class="cy-ei-preview-header">
+                                <i class="ri-information-line"/>
+                                <strong>Module Preview</strong>
+                            </div>
+                            <div class="cy-ei-preview-grid">
+                                <div class="cy-ei-preview-row">
+                                    <span class="cy-ei-preview-key">Module</span>
+                                    <span class="cy-ei-preview-val cy-ei-preview-val--mono">
+                                        <t t-esc="state.importPreview.moduleName"/>
+                                    </span>
+                                </div>
+                                <div class="cy-ei-preview-row" t-if="state.importPreview.version">
+                                    <span class="cy-ei-preview-key">Version</span>
+                                    <span class="cy-ei-preview-val"><t t-esc="state.importPreview.version"/></span>
+                                </div>
+                                <div class="cy-ei-preview-row" t-if="state.importPreview.author">
+                                    <span class="cy-ei-preview-key">Author</span>
+                                    <span class="cy-ei-preview-val"><t t-esc="state.importPreview.author"/></span>
+                                </div>
+                                <div class="cy-ei-preview-row" t-if="state.importPreview.summary">
+                                    <span class="cy-ei-preview-key">Summary</span>
+                                    <span class="cy-ei-preview-val"><t t-esc="state.importPreview.summary"/></span>
+                                </div>
+                                <div class="cy-ei-preview-row" t-if="state.importPreview.dataFiles and state.importPreview.dataFiles.length > 0">
+                                    <span class="cy-ei-preview-key">Data files</span>
+                                    <span class="cy-ei-preview-val">
+                                        <t t-esc="state.importPreview.dataFiles.length"/> file(s)
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ── Conflict handling ───────────────────── -->
+                        <div t-if="state.importFile" class="cy-ei-section">
+                            <div class="cy-ei-section-header">
+                                <i class="ri-shuffle-line"/>
+                                <span>Conflict Handling</span>
+                            </div>
+                            <div class="cy-ei-section-body cy-ei-conflict-body">
+                                <label class="cy-ei-radio-row">
+                                    <input
+                                        type="radio"
+                                        name="cy_ei_conflict"
+                                        value="upgrade"
+                                        t-att-checked="state.importConflict === 'upgrade'"
+                                        t-on-change="() => { this.state.importConflict = 'upgrade'; }"
+                                    />
+                                    <div>
+                                        <span class="cy-ei-radio-label">Upgrade</span>
+                                        <span class="cy-ei-radio-desc">Install if new; upgrade in-place if already installed (recommended)</span>
+                                    </div>
+                                </label>
+                                <label class="cy-ei-radio-row">
+                                    <input
+                                        type="radio"
+                                        name="cy_ei_conflict"
+                                        value="overwrite"
+                                        t-att-checked="state.importConflict === 'overwrite'"
+                                        t-on-change="() => { this.state.importConflict = 'overwrite'; }"
+                                    />
+                                    <div>
+                                        <span class="cy-ei-radio-label">Overwrite</span>
+                                        <span class="cy-ei-radio-desc">Force-reinstall even if the version is unchanged</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- ── Result ──────────────────────────────── -->
+                        <div
+                            t-if="state.importMessage"
+                            class="cy-ei-result"
+                            t-att-class="state.importOk ? 'cy-ei-result--ok' : 'cy-ei-result--err'"
+                        >
+                            <i t-att-class="state.importOk ? 'ri-checkbox-circle-line' : 'ri-close-circle-line'"/>
+                            <span><t t-esc="state.importMessage"/></span>
+                        </div>
+
+                    </div><!-- /import tab panel -->
+
+                </div><!-- /cy-ei-dialog -->
+            </t><!-- /default slot -->
+
+            <!-- ── Footer ──────────────────────────────────────────── -->
+            <t t-set-slot="footer">
+
+                <!-- Export footer -->
+                <t t-if="state.activeTab === 'export'">
+                    <div class="cy-ei-footer-summary" t-if="state.selectedModels.length > 0">
+                        <i class="ri-information-line"/>
+                        <span><t t-esc="exportSummary"/></span>
+                    </div>
+                    <div style="flex:1"/>
+                    <button
+                        class="btn btn-primary cy-ei-btn-export"
+                        t-att-disabled="!canExport"
+                        t-on-click="onExportClick"
+                    >
+                        <t t-if="state.exportLoading">
+                            <span class="fa fa-spin fa-circle-o-notch me-2"/> Generating…
+                        </t>
+                        <t t-else="">
+                            <i class="ri-download-2-line me-1"/> Download Module (.zip)
+                        </t>
+                    </button>
+                </t>
+
+                <!-- Import footer -->
+                <t t-if="state.activeTab === 'import'">
+                    <div style="flex:1"/>
+                    <button
+                        class="btn btn-primary"
+                        t-att-disabled="state.importLoading or !state.importFile"
+                        t-on-click="onImportClick"
+                    >
+                        <t t-if="state.importLoading">
+                            <span class="fa fa-spin fa-circle-o-notch me-2"/> Installing…
+                        </t>
+                        <t t-else="">
+                            <i class="ri-upload-2-line me-1"/> Install Module
+                        </t>
+                    </button>
+                </t>
+
+                <button class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

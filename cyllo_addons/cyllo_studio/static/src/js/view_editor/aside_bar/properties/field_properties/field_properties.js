@@ -1,4 +1,5 @@
 /** @odoo-module **/
+const Sortable = window.Sortable;
 import {
     Component,
     onMounted,
@@ -284,6 +285,38 @@ export class FieldProperties extends Component {
         this.notification = useService("effect");
         this.addDialog = useOwnedDialogs();
         this.ref = useRef('cy-Properties')
+        this.selectionValuesRef = useRef("cy-SelectionValues");
+        
+        useEffect(
+            (el) => {
+                if (el && this.state.selectedFieldType === 'selection') {
+                    const sortableInstance = Sortable.create(el, {
+                        handle: ".handle-drag",
+                        animation: 150,
+                        onEnd: (evt) => {
+                            const oldIndex = evt.oldIndex;
+                            const newIndex = evt.newIndex;
+                            if (oldIndex !== newIndex) {
+                                const moveItem = (arr) => {
+                                    if (arr && arr.length) {
+                                        const item = arr.splice(oldIndex, 1)[0];
+                                        arr.splice(newIndex, 0, item);
+                                    }
+                                };
+                                moveItem(this.state.selectionValues);
+                                if (this.state.field === 'existing') {
+                                    moveItem(this.state.values);
+                                }
+                                this.state.edited = true;
+                                this.autoSave();
+                            }
+                        },
+                    });
+                    return () => sortableInstance.destroy();
+                }
+            },
+            () => [this.selectionValuesRef.el, this.state.selectedFieldType]
+        );
         this.prevState = useState({
             ...this.props
         })
@@ -414,9 +447,11 @@ export class FieldProperties extends Component {
             }
             if (nextProps.field_info && nextProps.field_info.selection) {
                 this.state.values = nextProps.field_info.selection;
+                this.state.selectionValues = nextProps.field_info.selection.map(v => v[1]);
                 this.state.field = 'existing';
             } else if (nextProps.allFields && nextProps.name && nextProps.allFields[nextProps.name]?.selection) {
                 this.state.values = nextProps.allFields[nextProps.name].selection;
+                this.state.selectionValues = nextProps.allFields[nextProps.name].selection.map(v => v[1]);
                 this.state.field = 'existing';
             } else if (!nextProps.field_info) {
                 if (this.props.create || !nextProps.name) {
@@ -675,11 +710,13 @@ export class FieldProperties extends Component {
 
             if (this.props.field_info && this.props.field_info.selection) {
                 this.state.values = this.props.field_info.selection;
+                this.state.selectionValues = this.props.field_info.selection.map(v => v[1]);
                 this.state.field = 'existing';
             } else if (this.props.edit && this.props.name && this.props.allFields) {
                 const fieldInfo = this.props.allFields[this.props.name];
                 if (fieldInfo && fieldInfo.selection) {
                     this.state.values = fieldInfo.selection;
+                    this.state.selectionValues = fieldInfo.selection.map(v => v[1]);
                     this.state.field = 'existing';
                 }
             }
@@ -1188,14 +1225,17 @@ export class FieldProperties extends Component {
             // Ensure field_info is included for selection fields
             if (this.state.selectedFieldType === 'selection') {
                 changedValues.field_info = {
-                    selection: this.state.SelectedOptions
+                    selection: this.state.selectionValues
                         .filter(val => val && val.trim() !== '')
-                        .map(val => [val.toLowerCase().replace(/\s+/g, '_'), val])
+                        .map(val => {
+                             const existing = (this.state.values || []).find(v => v[1] === val);
+                             return existing ? [existing[0], val] : [val.toLowerCase().replace(/\s+/g, '_'), val];
+                        })
                 };
             }
 
-            if (this.state.widget === 'statusbar' && this.state.SelectedOptions.length > 0) {
-                optionalFields['statusbar_visible'] = this.state.SelectedOptions.join(', ');
+            if (this.state.widget === 'statusbar' && this.state.selectionValues.length > 0) {
+                optionalFields['statusbar_visible'] = this.state.selectionValues.join(', ');
             }
             changedValues.dynamic_placeholder = this.state.dynamic_placeholder || '';
             changedValues.is_computed = this.state.is_computed;
@@ -2251,13 +2291,20 @@ export class FieldProperties extends Component {
         return true
     }
     addSelectionValue() {
-        return this.checkSelectionValues() ? this.state.selectionValues.push('') : false
+        if (this.checkSelectionValues()) {
+            this.state.selectionValues.push('');
+        }
+        return false;
     }
     changeSelectionValue(index, value) {
-        this.state.selectionValues[index] = value
+        this.state.selectionValues[index] = value;
+        this.state.edited = true;
+        this.autoSave();
     }
     deleteSelectionValue(index) {
         this.state.selectionValues.splice(index, 1)
+        this.state.edited = true;
+        this.autoSave();
     }
 
     /**

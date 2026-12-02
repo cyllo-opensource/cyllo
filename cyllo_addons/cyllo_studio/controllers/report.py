@@ -87,6 +87,12 @@ class StudioReportController(Controller):
         """
         self.is_studio_user()
         try:
+            with open("/tmp/studio_payload.txt", "a") as f:
+                import json
+                f.write("\n\n=== SAVE PAYLOAD ===\n" + json.dumps(all_arch, indent=2, default=str))
+        except Exception:
+            pass
+        try:
             skipped_protected = []
             for arch in all_arch:
                 key = arch['key']
@@ -120,11 +126,20 @@ class StudioReportController(Controller):
                     continue
                 xpath_blocks = re.sub(r'<br\s*>', '<br/>', arch['xpathBlocks'])
 
-                # Fix void HTML elements that XMLSerializer may not self-close
-                for tag in ['img', 'input', 'hr', 'link', 'meta']:
+                # Fix void HTML elements that XMLSerializer may not self-close.
+                # The browser's innerHTML writes every void element unclosed, so any
+                # one of these missing from the list fails the etree parse below and
+                # the whole save is rejected. The Table block emits <col>, which is
+                # why it has to be the complete HTML void set, not a sample of it.
+                #
+                # The name must be followed by whitespace or the closing '>': without
+                # that guard '<col' also matches '<colgroup ...>' and would rewrite
+                # the wrapper as self-closing, orphaning its </colgroup>.
+                for tag in ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+                            'link', 'meta', 'param', 'source', 'track', 'wbr']:
                     xpath_blocks = re.sub(
-                        rf'<{tag}([^>]*?)(?<!/)>',
-                        rf'<{tag}\1/>',
+                        rf'<{tag}(\s[^>]*?)?(?<!/)>',
+                        lambda m, _t=tag: f'<{_t}{m.group(1) or ""}/>',
                         xpath_blocks,
                     )
 
@@ -1086,16 +1101,3 @@ class StudioReportController(Controller):
             return {'success': True, 'arch': fresh_arch}
         except Exception as e:
             return {'success': False, 'error': str(e)}
-            if wrapper_view and wrapper_view.exists():
-                if wrapper_view.arch_fs:
-                    wrapper_view.sudo().reset_arch(mode='hard')
-
-                wrapper_custom_views = request.env['ir.ui.view'].search([
-                    ('inherit_id', 'child_of', wrapper_view.id),
-                    '|', ('name', 'like', 'Custom_'), ('key', 'like', 'Custom_'),
-                ])
-                if wrapper_custom_views:
-                    wrapper_custom_views.sudo().unlink()
-
-            fresh_arch = doc_view.arch_base
-            return {'success': True, 'arch': fresh_arch}

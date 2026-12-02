@@ -27,7 +27,7 @@ _MODULE_FIELDS = [
     ('module_cyllo_project_product',   'Task Products'),
     ('module_cyllo_budget_project',    'Add Projects from budget'),
     ('module_cyllo_project_planning',  'Allocate employees to tasks directly from Project'),
-    ('module_cyllo_field_service_project', 'Field Service'),
+    ('module_cyllo_field_service_project', 'Project in Field Service'),
     ('module_hr_expense',              'Add expenses from Projects'),
 ]
 
@@ -38,7 +38,7 @@ class TestResConfigSettings(TransactionCase):
     Covers:
         - Presence and type of every added Boolean field.
         - String labels match the manifest declarations.
-        - Fields default to False on a fresh settings record.
+        - Fields default to whether their module is installed.
         - Each field can be individually set to True and written back.
         - All fields can be set simultaneously.
         - Field values are independent of each other.
@@ -54,6 +54,16 @@ class TestResConfigSettings(TransactionCase):
     def _new_settings(self, **kwargs):
         """Create a transient res.config.settings record."""
         return self.Settings.create(kwargs)
+
+    def _new_settings_all_false(self, **kwargs):
+        """Create a settings record with every module flag explicitly False,
+        so the test does not depend on which modules the database has installed."""
+        return self._new_settings(**{**{f: False for f, _ in _MODULE_FIELDS}, **kwargs})
+
+    def _module_installed(self, field_name):
+        """Whether the module behind a ``module_<name>`` field is installed."""
+        module = self.env['ir.module.module'].search([('name', '=', field_name[len('module_'):])])
+        return module.state in ('installed', 'to install', 'to upgrade')
 
     # ── field existence & type ────────────────────────────────────────────────
 
@@ -89,13 +99,16 @@ class TestResConfigSettings(TransactionCase):
 
     # ── default values ────────────────────────────────────────────────────────
 
-    def test_all_module_fields_default_false(self):
-        """All added fields must default to False on a new settings record."""
+    def test_all_module_fields_default_to_install_state(self):
+        """Each added field must default to whether its module is installed."""
         settings = self._new_settings()
         for field_name, _ in _MODULE_FIELDS:
-            self.assertFalse(
+            installed = self._module_installed(field_name)
+            self.assertEqual(
                 getattr(settings, field_name),
-                f"Field '{field_name}' must default to False.",
+                installed,
+                f"Field '{field_name}' must default to {installed}, as its module is "
+                f"{'installed' if installed else 'not installed'}.",
             )
 
     # ── individual field writes ───────────────────────────────────────────────
@@ -141,7 +154,8 @@ class TestResConfigSettings(TransactionCase):
     def test_enabling_one_field_does_not_affect_others(self):
         """Setting one module flag to True must leave the others False."""
         for enabled_field, _ in _MODULE_FIELDS:
-            settings = self._new_settings(**{enabled_field: True})
+            settings = self._new_settings_all_false()
+            settings.write({enabled_field: True})
             for other_field, _ in _MODULE_FIELDS:
                 if other_field == enabled_field:
                     self.assertTrue(getattr(settings, other_field))
@@ -155,7 +169,7 @@ class TestResConfigSettings(TransactionCase):
 
     def test_write_module_field_from_false_to_true(self):
         """Writing a module field to True after creation must update correctly."""
-        settings = self._new_settings()
+        settings = self._new_settings_all_false()
         self.assertFalse(settings.module_cyllo_project_product)
         settings.write({'module_cyllo_project_product': True})
         self.assertTrue(settings.module_cyllo_project_product)

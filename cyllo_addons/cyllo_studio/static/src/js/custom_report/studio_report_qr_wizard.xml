@@ -63,6 +63,13 @@
                             </div>
                         </div>
 
+                        <div t-if="state.qr.warnings.unknownField" class="qr-warning-msg mb-3">
+                            <i class="fa fa-warning me-2"/>
+                            <t t-esc="state.reportInfo.model"/> has no field
+                            <strong><t t-esc="state.qr.warnings.unknownField"/></strong>.
+                            Printing the report will fail with a missing-attribute error.
+                        </div>
+
                         <!-- Plain -->
                         <div t-if="state.qr.type === 'plain'">
                             <div class="mb-3">
@@ -74,14 +81,18 @@
                             </div>
                             <div class="mb-3">
                                 <label class="qr-label-sm mb-2 d-block">Common fields</label>
-                                <div class="d-flex gap-2 flex-wrap">
-                                    <button t-foreach="['object.name', 'object.ref', 'object.partner_id.ref', 'object.origin']"
-                                            t-as="f" t-key="f"
+                                <div t-if="state.qr.fieldChoices.length" class="d-flex gap-2 flex-wrap">
+                                    <button t-foreach="state.qr.fieldChoices.slice(0, 8)"
+                                            t-as="f" t-key="f.path"
                                             class="btn btn-xs btn-outline-secondary py-1 px-2 text-nowrap"
                                             style="font-size: 10px;"
-                                            t-on-click="() => this.updateQrConfig('field', f)">
-                                        <t t-esc="f"/>
+                                            t-att-title="f.label"
+                                            t-on-click="() => this.updateQrConfig('field', f.path)">
+                                        <t t-esc="f.path"/>
                                     </button>
+                                </div>
+                                <div t-else="" class="small text-muted">
+                                    No text field found on this model - type a path above.
                                 </div>
                             </div>
                         </div>
@@ -128,16 +139,25 @@
                                 <div class="col-6">
                                     <label class="qr-label-sm mb-2 d-block">Amount field</label>
                                     <select class="form-select form-select-sm" t-on-change="(ev) => this.updateQrConfig('amountField', ev.target.value)">
-                                        <option value="amount_residual">amount_residual</option>
-                                        <option value="amount_total">amount_total</option>
+                                        <option t-foreach="state.qr.amountChoices" t-as="f" t-key="f.name"
+                                                t-att-value="f.name"
+                                                t-att-selected="state.qr.config.amountField === f.name">
+                                            <t t-esc="f.name"/>
+                                        </option>
                                     </select>
+                                    <div t-if="!state.qr.amountChoices.length" class="qr-warning-msg mt-2">
+                                        This model has no amount field - a UPI code cannot carry a total.
+                                    </div>
                                 </div>
                                 <div class="col-6">
                                     <label class="qr-label-sm mb-2 d-block">Note / reference</label>
                                     <select class="form-select form-select-sm" t-on-change="(ev) => this.updateQrConfig('noteField', ev.target.value)">
-                                        <option value="object.name">object.name</option>
-                                        <option value="object.ref">object.ref</option>
-                                        <option value="custom">Custom...</option>
+                                        <option t-foreach="state.qr.fieldChoices.slice(0, 8)" t-as="f" t-key="f.path"
+                                                t-att-value="f.path"
+                                                t-att-selected="state.qr.config.noteField === f.path">
+                                            <t t-esc="f.path"/>
+                                        </option>
+                                        <option value="custom" t-att-selected="state.qr.config.noteField === 'custom'">Custom...</option>
                                     </select>
                                 </div>
                             </div>

@@ -578,7 +578,7 @@ class TestWorkAutoP2(TransactionCase):
     def test_50_work_auto_other_company_not_visible(self):
         """work.auto from other company hidden by record rule for single-company user."""
         main_co = self.env.company
-        other_co = self.env['res.company'].create({'name': 'P2 Multi Co'})
+        other_co = self.env['res.company'].search([('id', '!=', main_co.id)], limit=1) or self.env['res.company'].create({'name': 'P2 Multi Co'})
         wa_other = self.WorkAuto.sudo().create({
             'name': 'P2 Other Co WA',
             'model_id': self.model_partner.id,

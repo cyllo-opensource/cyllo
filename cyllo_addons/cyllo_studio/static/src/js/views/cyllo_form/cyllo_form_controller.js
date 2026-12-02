@@ -26,14 +26,15 @@
 import {
     FormController
 } from "@web/views/form/form_controller";
-import {evaluateBooleanExpr} from "@web/core/py_js/py";
-import {Layout} from "@web/search/layout";
-import {useService} from "@web/core/utils/hooks";
-import {CylloListRenderer} from "@cyllo_studio/js/views/cyllo_list/cyllo_list_renderer";
-import {CylloKanbanRenderer} from "@cyllo_studio/js/views/cyllo_kanban/cyllo_kanban_renderer";
-import {serializeXML} from "@web/core/utils/xml";
+import { evaluateBooleanExpr } from "@web/core/py_js/py";
+import { Layout } from "@web/search/layout";
+import { useService } from "@web/core/utils/hooks";
+import { CylloListRenderer } from "@cyllo_studio/js/views/cyllo_list/cyllo_list_renderer";
+import { CylloKanbanRenderer } from "@cyllo_studio/js/views/cyllo_kanban/cyllo_kanban_renderer";
+import { serializeXML } from "@web/core/utils/xml";
+import { isStudioMode } from "@cyllo_studio/js/root/studio_utils";
 
-const {useState, useEffect, onWillStart} = owl;
+const { useState, useEffect, onWillStart } = owl;
 const Sortable = window.Sortable;
 
 export class CylloFormController extends FormController {
@@ -91,149 +92,149 @@ export class CylloFormController extends FormController {
             }
         };
         useEffect(() => {
-                const self = this;
+            const self = this;
 
-                // Cleanup previous instances
-                self.sortableInstances.forEach(instance => instance?.destroy());
-                self.sortableInstances = [];
+            // Cleanup previous instances
+            self.sortableInstances.forEach(instance => instance?.destroy());
+            self.sortableInstances = [];
 
-                const InGrps = document.getElementsByClassName("o_inner_group");
+            const InGrps = document.getElementsByClassName("o_inner_group");
 
-                // Store drag state
-                let dragState = {
-                    initialIndex: '',
-                    initialX: '',
-                    draggedElement: null,
-                    sourceContainer: null
-                };
+            // Store drag state
+            let dragState = {
+                initialIndex: '',
+                initialX: '',
+                draggedElement: null,
+                sourceContainer: null
+            };
 
-                Array.from(InGrps).forEach((group, groupIndex) => {
-                    const sortableInstance = Sortable.create(group, {
-                        group: 'studio-fields',
-                        animation: 150,
-                        fallbackOnBody: false,
-                        fallbackTolerance: 3,
-                        swapThreshold: 0.5,
-                        invertSwap: false,
-                        direction: 'auto',
-                        draggable: '.o_wrap_field',
-                        ghostClass: 'sortable-ghost',
-                        chosenClass: 'sortable-chosen',
-                        dragClass: 'sortable-drag',
-                        forceFallback: true,
-                        fallbackClass: "cyllo-fallback-ghost",
-                        scroll: document.querySelector('.o_content'),
-                        scrollSensitivity: 90,
-                        scrollSpeed: 20,
-                        bubbleScroll: true,
-                        filter: function (evt, item) {
-                            if (evt.target.closest(".cy-studio-icon")) return true;
-                            if (evt.target.closest(".add-fields")) return true;
-                            const el = evt.target.closest(".o_wrap_field");
-                            if (el && el.children.length > 3) return true;
-                            return false;
-                        },
+            Array.from(InGrps).forEach((group, groupIndex) => {
+                const sortableInstance = Sortable.create(group, {
+                    group: 'studio-fields',
+                    animation: 150,
+                    fallbackOnBody: false,
+                    fallbackTolerance: 3,
+                    swapThreshold: 0.5,
+                    invertSwap: false,
+                    direction: 'auto',
+                    draggable: '.o_wrap_field',
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    dragClass: 'sortable-drag',
+                    forceFallback: true,
+                    fallbackClass: "cyllo-fallback-ghost",
+                    scroll: document.querySelector('.o_content'),
+                    scrollSensitivity: 90,
+                    scrollSpeed: 20,
+                    bubbleScroll: true,
+                    filter: function (evt, item) {
+                        if (evt.target.closest(".cy-studio-icon")) return true;
+                        if (evt.target.closest(".add-fields")) return true;
+                        const el = evt.target.closest(".o_wrap_field");
+                        if (el && el.children.length > 3) return true;
+                        return false;
+                    },
 
-                        onChoose: function (evt) {
-                        },
-                        onUnchoose: function (evt) {
-                        },
-                        onStart: function (evt) {
-                            dragState.draggedElement = evt.item;
-                            dragState.sourceContainer = evt.from;
-                            dragState.initialIndex = evt.oldIndex;
-                            dragState.initialX = evt.item.getBoundingClientRect().left;
-                            const allInnerGroups = document.querySelectorAll('.o_inner_group');
-                            allInnerGroups.forEach(group => {
-                                if (group.classList.contains('grid')) {
-                                    group.classList.remove('grid');
-                                    group.setAttribute('data-had-grid', 'true');
+                    onChoose: function (evt) {
+                    },
+                    onUnchoose: function (evt) {
+                    },
+                    onStart: function (evt) {
+                        dragState.draggedElement = evt.item;
+                        dragState.sourceContainer = evt.from;
+                        dragState.initialIndex = evt.oldIndex;
+                        dragState.initialX = evt.item.getBoundingClientRect().left;
+                        const allInnerGroups = document.querySelectorAll('.o_inner_group');
+                        allInnerGroups.forEach(group => {
+                            if (group.classList.contains('grid')) {
+                                group.classList.remove('grid');
+                                group.setAttribute('data-had-grid', 'true');
+                            }
+                        });
+                        const allGroups = document.querySelectorAll('.o_inner_group');
+                        allGroups.forEach(grp => {
+                            const fields = grp.querySelectorAll('.o_wrap_field');
+                            fields.forEach(field => {
+                                if (field.classList.contains('d-sm-contents')) {
+                                    field.classList.remove('d-sm-contents', 'flex-column');
+                                    field.setAttribute('data-was-contents', 'true');
                                 }
                             });
-                            const allGroups = document.querySelectorAll('.o_inner_group');
-                            allGroups.forEach(grp => {
-                                const fields = grp.querySelectorAll('.o_wrap_field');
-                                fields.forEach(field => {
-                                    if (field.classList.contains('d-sm-contents')) {
-                                        field.classList.remove('d-sm-contents', 'flex-column');
-                                        field.setAttribute('data-was-contents', 'true');
-                                    }
-                                });
-                            });
-                            const elementIcon = evt.item.querySelector(".cy-studio-field-icons");
-                            elementIcon?.classList.add("d-none");
-//                    evt.item.classList.remove("flex-column");
-                        },
-                        onClone: function (evt) {
-                            const ghost = evt.clone;
-                            const source = evt.item;
+                        });
+                        const elementIcon = evt.item.querySelector(".cy-studio-field-icons");
+                        elementIcon?.classList.add("d-none");
+                        //                    evt.item.classList.remove("flex-column");
+                    },
+                    onClone: function (evt) {
+                        const ghost = evt.clone;
+                        const source = evt.item;
 
-                            // Copy exact bounding box
-                            const rect = source.getBoundingClientRect();
-                            ghost.style.width = rect.width + "px";
-                            ghost.style.height = rect.height + "px";
+                        // Copy exact bounding box
+                        const rect = source.getBoundingClientRect();
+                        ghost.style.width = rect.width + "px";
+                        ghost.style.height = rect.height + "px";
 
-                            // Copy padding, margin, display
-                            const styles = window.getComputedStyle(source);
-                            ghost.style.padding = styles.padding;
-                            ghost.style.margin = styles.margin;
-                            ghost.style.display = styles.display;
+                        // Copy padding, margin, display
+                        const styles = window.getComputedStyle(source);
+                        ghost.style.padding = styles.padding;
+                        ghost.style.margin = styles.margin;
+                        ghost.style.display = styles.display;
 
-                            // OPTIONAL — copy whole computed styles (keeps UI consistent)
-                            for (let prop of styles) {
-                                ghost.style[prop] = styles[prop];
-                            }
-                        },
-
-                        onMove: function (evt, originalEvent) {
-                            const related = evt.related;
-
-
-                            // Block drops on trash container and separators
-                            if (related && related.classList.contains('cy-inner-trash-container')) {
-                                return false;
-                            }
-                            if (related && related.classList.contains('g-col-sm-2')) {
-                                return false;
-                            }
-
-                            // Allow drops on o_wrap_field elements
-                            if (related && related.classList.contains('o_wrap_field')) {
-                                return true;
-                            }
-                            return true;
-                        },
-                        onEnd: async function (evt) {
-                            const el = evt.item;
-                            const elementIcon = el.querySelector(".cy-studio-field-icons");
-                            elementIcon?.classList.remove("d-none");
-                            const allInnerGroups = document.querySelectorAll('.o_inner_group[data-had-grid="true"]');
-                            allInnerGroups.forEach(group => {
-                                group.classList.add('grid');
-                                group.removeAttribute('data-had-grid');
-                            });
-                            const allGroups = document.querySelectorAll('.o_inner_group');
-                            allGroups.forEach(grp => {
-                                const fields = grp.querySelectorAll('.o_wrap_field[data-was-contents="true"]');
-                                fields.forEach(field => {
-                                    field.classList.add('d-sm-contents');
-                                    field.removeAttribute('data-was-contents');
-                                });
-                            });
-                            if (el.getAttribute('data-was-contents') === 'true') {
-                                el.classList.add('d-sm-contents');
-                                el.removeAttribute('data-was-contents');
-                            }
-                            el.classList.add("flex-column");
-                            // Only process if item was actually moved
-                            if (evt.oldIndex === evt.newIndex && evt.from === evt.to) {
-                                return;
-                            }
-                            await self.handleFieldDrop(evt, dragState);
+                        // OPTIONAL — copy whole computed styles (keeps UI consistent)
+                        for (let prop of styles) {
+                            ghost.style[prop] = styles[prop];
                         }
-                    });
-                    self.sortableInstances.push(sortableInstance);
+                    },
+
+                    onMove: function (evt, originalEvent) {
+                        const related = evt.related;
+
+
+                        // Block drops on trash container and separators
+                        if (related && related.classList.contains('cy-inner-trash-container')) {
+                            return false;
+                        }
+                        if (related && related.classList.contains('g-col-sm-2')) {
+                            return false;
+                        }
+
+                        // Allow drops on o_wrap_field elements
+                        if (related && related.classList.contains('o_wrap_field')) {
+                            return true;
+                        }
+                        return true;
+                    },
+                    onEnd: async function (evt) {
+                        const el = evt.item;
+                        const elementIcon = el.querySelector(".cy-studio-field-icons");
+                        elementIcon?.classList.remove("d-none");
+                        const allInnerGroups = document.querySelectorAll('.o_inner_group[data-had-grid="true"]');
+                        allInnerGroups.forEach(group => {
+                            group.classList.add('grid');
+                            group.removeAttribute('data-had-grid');
+                        });
+                        const allGroups = document.querySelectorAll('.o_inner_group');
+                        allGroups.forEach(grp => {
+                            const fields = grp.querySelectorAll('.o_wrap_field[data-was-contents="true"]');
+                            fields.forEach(field => {
+                                field.classList.add('d-sm-contents');
+                                field.removeAttribute('data-was-contents');
+                            });
+                        });
+                        if (el.getAttribute('data-was-contents') === 'true') {
+                            el.classList.add('d-sm-contents');
+                            el.removeAttribute('data-was-contents');
+                        }
+                        el.classList.add("flex-column");
+                        // Only process if item was actually moved
+                        if (evt.oldIndex === evt.newIndex && evt.from === evt.to) {
+                            return;
+                        }
+                        await self.handleFieldDrop(evt, dragState);
+                    }
                 });
+                self.sortableInstances.push(sortableInstance);
+            });
 
 
                 return () => {
@@ -415,6 +416,38 @@ export class CylloFormController extends FormController {
         }
     }
 
+
+    /**
+     * Root classes of the form view.
+     *
+     * Core tags an XXL-sized form with `o_xxl_form_view h-100`, which switches
+     * it to the side-chatter layout: `flex-flow: row nowrap`, a `width: 1px`
+     * hack on `.o_form_view_container`, and -- the painful one --
+     * `.o_form_sheet_bg { overflow: auto; flex: 2 1 <min-width> }`. Studio
+     * stacks the form in a single column instead (see
+     * `CylloFormCompiler.pinChatterBelowSheet`), where that rule turns the
+     * sheet into its own scroll container and reads `flex-basis` as a height,
+     * leaving the chatter stranded below a second scrollbar.
+     *
+     * Dropping the class falls back to the layout Studio actually uses, with
+     * `.o_content` as the single scroller for sheet and chatter alike. Only in
+     * the editor though -- this controller serves ordinary forms too, and they
+     * still want the XXL side-chatter layout.
+     *
+     * @returns {Record<string, boolean>} - Class map for the view root.
+     */
+    get className() {
+        const result = super.className;
+        if (!isStudioMode()) {
+            return result;
+        }
+        for (const key of Object.keys(result)) {
+            if (key.split(/\s+/).includes("o_xxl_form_view")) {
+                delete result[key];
+            }
+        }
+        return result;
+    }
 
     get rendererX2ManyProps() {
         const props = {

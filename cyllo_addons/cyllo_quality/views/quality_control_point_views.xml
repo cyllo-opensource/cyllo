@@ -41,8 +41,9 @@
                             <field name="quality_team_id"/>
                             <field name="user_id"/>
                             <field name="company_id"/>
+                            <field name="restrict_if_failed"/>
                             <field name="failure_location_id"/>
-                            <field name="is_measure" invisible="1"/>
+
                         </group>
                         <group>
                             <field name="operation_type_ids" widget="many2many_tags"/>
@@ -78,9 +79,17 @@
                                     <field name="blocked_by_id"/>
                                     <field name="inspection_type_id" options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"/>
                                     <field name="is_measure" column_invisible="1"/>
-                                    <field name="measure_start" column_invisible="not parent.is_measure" invisible="not is_measure" readonly="not is_measure"/>
-                                    <field name="measure_end" column_invisible="not parent.is_measure" invisible="not is_measure" readonly="not is_measure"/>
-                                    <field name="unit_id" column_invisible="not parent.is_measure" invisible="not is_measure" readonly="not is_measure"/>
+                                    <field name="measure_start" string="Start"
+                                           invisible="not is_measure"
+                                           optional="show"/>
+                                    <field name="measure_end" string="End"
+                                           invisible="not is_measure"
+                                           optional="show"/>
+                                    <field name="unit_id" string="Unit"
+                                           invisible="not is_measure"
+                                           required="is_measure"
+                                           options="{'no_create': True, 'no_create_edit': True, 'no_open': True}"
+                                           optional="show"/>
                                     <button name="action_add_instruction" type="object" class="cy-add-instruction" string="Instructions"/>
                                 </tree>
                             </field>

@@ -15,10 +15,12 @@ import {
     useRef,
     onMounted, onPatched, onWillUnmount
 } from "@odoo/owl";
+import { registry } from "@web/core/registry";
 import {
     FirstPage
 } from '@cyllo_studio/js/new_app/new_app_templates';
 import { RemoveSessions } from '@cyllo_studio/js/root/studio_utils';
+import { StudioExportImportDialog } from "@cyllo_studio/js/navbar/export_import/export_import_dialog";
 
 // Reports that are technical building blocks (label/barcode sheets) rather
 // than user-editable documents. They stay fully functional (Print menu,
@@ -39,6 +41,68 @@ const STUDIO_REPORT_BLACKLIST = [
  * view switching, and studio-specific UI controls.
  */
 
+export const configItemsRegistry = registry.category("cyllo_studio.config_items");
+
+configItemsRegistry.add("access_rights", {
+    title: "Access Right",
+    description: "Manage user permissions: view, create, edit, delete.",
+    icon: "ri-user-settings-line",
+    sequence: 10,
+    adminOnly: true,
+    metaModel: "ir.model.access",
+    async onClick(navbar) {
+        navbar.AccessRightsClick();
+    }
+});
+
+configItemsRegistry.add("reports", {
+    title: "Report",
+    description: "Customizable documents for export/printing.",
+    icon: "ri-article-line",
+    sequence: 20,
+    adminOnly: false,
+    metaModel: "ir.actions.report",
+    async onClick(navbar) {
+        navbar.ReportClick();
+    }
+});
+
+configItemsRegistry.add("record_rules", {
+    title: "Record Rules",
+    description: "Rules define access for CRUD operations.",
+    icon: "ri-file-lock-line",
+    sequence: 30,
+    adminOnly: true,
+    metaModel: "ir.rule",
+    async onClick(navbar) {
+        navbar.RecordRuleClick();
+    }
+});
+
+configItemsRegistry.add("export_import", {
+    title: "Export / Import",
+    description: "Package or install Studio customisations as a module.",
+    icon: "ri-import-line",
+    sequence: 40,
+    adminOnly: true,
+    async onClick(navbar) {
+        navbar.ExportImportClick();
+    }
+});
+
+configItemsRegistry.add("email_template", {
+    title: "Email Template",
+    description: "Customize Email Template Layouts.",
+    icon: "ri-mail-open-line",
+    sequence: 50,
+    adminOnly: false,
+    isBeta: false,
+    metaModel: "mail.template",
+    async onClick(navbar) {
+        navbar.EmailTemplateClick();
+    }
+});
+
 export class CylloNavBar extends NavBar {
     static template = "cyllo_studio.CylloNavBar";
     setup() {
@@ -47,8 +111,9 @@ export class CylloNavBar extends NavBar {
         this.action = useService("action");
         this.rpc = useService("rpc");
         this.dialogService = useService("dialog");
-        this.menuService = useService("menu")
-        this.notification = useService("notification")
+        this.menuService = useService("menu");
+        this.notification = useService("notification");
+        
         const prevForm = this._readPrevForm();
         const configBc = this._readConfigBreadcrumb();
         this.state = useState({
@@ -137,11 +202,12 @@ export class CylloNavBar extends NavBar {
         });
 
         this.viewChange = this.viewChange.bind(this);
-        this._metaModelToFieldName = {
-            'ir.model.access': 'Access Rights',
-            'ir.rule': 'Record Rules',
-            'ir.actions.report': 'Reports',
-        };
+        this._metaModelToFieldName = {};
+        for (const item of this.configItems) {
+            if (item.metaModel) {
+                this._metaModelToFieldName[item.metaModel] = item.title;
+            }
+        }
         this._lastActionId = null;
         this._onPopState = () => this._clearX2manyBreadcrumb();
         // Close the (click-opened) Configuration dropdown on any outside click.
@@ -182,6 +248,12 @@ export class CylloNavBar extends NavBar {
         });
     }
 
+    get configItems() {
+        return registry.category("cyllo_studio.config_items")
+            .getAll()
+            .sort((a, b) => (a.sequence || 99) - (b.sequence || 99));
+    }
+
     /**
      * Update undo/redo button states based on sessionStorage.
      * Automatically triggers edit mode if 'cyllo_auto_edit' is set.
@@ -220,28 +292,16 @@ export class CylloNavBar extends NavBar {
     _getBusinessContext() {
         const currentAction = this.action.currentController?.action;
         const currentResModel = currentAction?.res_model;
-        // The report designer (client action "edit_report") is a sub-tool
-        // WITHIN the Reports workflow, not a real navigation away from it —
-        // it exposes its own res_model (the report's data source, e.g.
-        // account.move.line for "Aged Payable"), which must not overwrite
-        // the actual remembered parent when the user later backs out of it.
-        const isReportDesigner = currentAction?.tag === 'edit_report';
+
+        const isReportDesigner = currentAction?.tag === 'edit_report' || currentAction?.tag === 'edit_email_template';
         const isMetaView = isReportDesigner || (currentResModel && this._metaModelToFieldName[currentResModel]);
         if (!isMetaView) {
-            // Any non-meta view is a valid breadcrumb parent, whether it has
-            // a real res_model (Quotations) or not (Home, Discuss...). Model
-            // presence only matters for RPC scoping below, not for "is this
-            // a legitimate parent to show in the trail".
+
             const viewType = this.action.currentController?.env?.config?.viewType || 'list';
             sessionStorage.setItem('CyConfigBusinessModel', currentResModel || '');
             sessionStorage.setItem('CyConfigBusinessName', this.currentModelName);
             sessionStorage.setItem('CyConfigBusinessViewType', viewType);
-            // The action's own id (menu-driven actions, including client
-            // actions like Discuss, have one) — lets the breadcrumb "back"
-            // link re-dispatch the exact same action directly instead of
-            // relying on browser history, which drifts after any detour
-            // (e.g. opening/closing the report designer) and can replay the
-            // wrong entry.
+
             if (currentAction?.id) {
                 sessionStorage.setItem('CyConfigBusinessActionId', currentAction.id);
             } else {
@@ -292,7 +352,49 @@ export class CylloNavBar extends NavBar {
         // The breadcrumb itself is (re)derived centrally by the
         // ACTION_MANAGER:UI-UPDATED handler once this doAction resolves.
     }
-    async EmailTemplateClick() { }
+    async EmailTemplateClick() {
+        if (!this.state.isSystemAdmin) {
+            this.notification.add("Contact your System Administrator.", {
+                title: "Access Denied",
+                type: "danger",
+            });
+            return;
+        }
+        this.state.configOpen = false;
+        this.env.bus.trigger('CLEAR-MENU', { fromClose: true });
+        const { resModel } = this._getBusinessContext();
+        const model_id_info = await this.orm.call("ir.model", "cyllo_get_studio_action_acl", [resModel, 'mail.template']);
+
+        await this.action.doAction({
+            name: 'Email Templates',
+            type: 'ir.actions.act_window',
+            res_model: 'mail.template',
+            target: 'current',
+            views: [[model_id_info[1], 'kanban'], [model_id_info[2], 'form']],
+            context: resModel ? {
+                default_model_id: model_id_info[0],
+                search_default_model_id: model_id_info[0],
+            } : {},
+            help: '<p class="o_view_nocontent_smiling_face">Create your first template</p><p>You don\'t have any email templates for this model yet.</p>',
+        });
+    }
+
+    /** Open the Export/Import Studio customisations dialog. */
+    async ExportImportClick() {
+        if (!this.state.isSystemAdmin) {
+            this.notification.add("Contact your System Administrator.", {
+                title: "Access Denied",
+                type: "danger",
+            });
+            return;
+        }
+        this.state.configOpen = false;
+        this.env.bus.trigger('CLEAR-MENU', { fromClose: true });
+        const { resModel } = this._getBusinessContext();
+        this.dialogService.add(StudioExportImportDialog, {
+            resModel: resModel,
+        });
+    }
 
     /** Open Record Rules view for the current model. */
     async RecordRuleClick() {
@@ -530,6 +632,7 @@ export class CylloNavBar extends NavBar {
             // Redirect to the Home dashboard to avoid a blank navbar.
             RemoveSessions();
             currentUrl.hash = "#home";
+            sessionStorage.setItem('CyStudioTransition', '1');
             window.location.href = currentUrl.toString();
             return;
         }
@@ -552,6 +655,7 @@ export class CylloNavBar extends NavBar {
             }
         }
         RemoveSessions()
+        sessionStorage.setItem('CyStudioTransition', '1');
         window.location.href = currentUrl.toString();
     }
     async undoChange() {
@@ -695,4 +799,5 @@ CylloNavBar.props = {
 };
 CylloNavBar.components = {
     ViewSelectionDropDown,
+    StudioExportImportDialog,
 };

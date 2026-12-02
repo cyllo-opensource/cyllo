@@ -29,6 +29,7 @@ import {
 import {
     CylloExpressionEditorDialog
 } from "@cyllo_studio/js/view_editor/components/expression_editor_dialog/expression_editor_dialog";
+import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
 import { evaluateExpr } from "@web/core/py_js/py";
 
 
@@ -394,6 +395,8 @@ export class ButtonProperties extends Component {
             newButton: this.props.newButton || false,
             elementInfo: this.props.elementInfo || {},
             allGroups: {},
+            allUsers: {},
+            hasApproval: false,
         });
         this.buttonProperties = useState({
             string: this.props.string || "",
@@ -412,10 +415,16 @@ export class ButtonProperties extends Component {
             item_type: this.props.item_type || "",
             spanxpath: this.props.spanxpath || "",
             path: this.props.path,
+            approval: this.props.approval || false,
+            approval_domain: this.props.approval_domain || "[]",
+            approval_group_ids: this.props.approval_group_ids || [],
+            approval_user_ids: this.props.approval_user_ids || [],
         });
 
         this._autoSaving = false;
         this._autoSavePending = false;
+        // Resolved handle of the approval save currently in flight, if any.
+        this._approvalSave = null;
 
         onWillUpdateProps(async (nextProps) => {
             this.state.elementInfo = nextProps.elementInfo;
@@ -440,6 +449,48 @@ export class ButtonProperties extends Component {
             }
             this.buttonProperties.groupIds = (nextProps.groupIds && nextProps.groupIds.length > 0)
                 ? nextProps.groupIds : [];
+
+            // Always re-fetch the persisted approval state from the DB instead of
+            // trusting nextProps.approval (the parent never passes it, so it is
+            // always undefined → the toggle would always reset to off on reopen).
+            const nextName = nextProps.function_type !== 'action'
+                ? nextProps.function_name
+                : null;
+            if (this.state.hasApproval && nextProps.function_type === 'object' && nextName) {
+                try {
+                    // Let a toggle/groups/domain change that is still in flight
+                    // land before reading the rule back, or this read resets
+                    // the toggle to off on its own write.
+                    await this._approvalSave;
+                    const rules = await this.orm.searchRead('cyllo.studio.approval.rule', [
+                        ['model_id.model', '=', this.modelName],
+                        ['method', '=', nextName],
+                        ['active', '=', true],
+                    ], ['approver_group_ids', 'approver_user_ids', 'domain']);
+                    if (rules.length) {
+                        this.buttonProperties.approval = true;
+                        this.buttonProperties.approval_domain = rules[0].domain;
+                        this.buttonProperties.approval_group_ids = rules[0].approver_group_ids;
+                        this.buttonProperties.approval_user_ids = rules[0].approver_user_ids;
+                    } else {
+                        this.buttonProperties.approval = false;
+                        this.buttonProperties.approval_domain = nextProps.approval_domain || '[]';
+                        this.buttonProperties.approval_group_ids = nextProps.approval_group_ids || [];
+                        this.buttonProperties.approval_user_ids = nextProps.approval_user_ids || [];
+                    }
+                } catch (e) {
+                    // Fallback to props on any ORM error so the panel still opens.
+                    this.buttonProperties.approval = nextProps.approval || false;
+                    this.buttonProperties.approval_domain = nextProps.approval_domain || '[]';
+                    this.buttonProperties.approval_group_ids = nextProps.approval_group_ids || [];
+                    this.buttonProperties.approval_user_ids = nextProps.approval_user_ids || [];
+                }
+            } else {
+                this.buttonProperties.approval = nextProps.approval || false;
+                this.buttonProperties.approval_domain = nextProps.approval_domain || '[]';
+                this.buttonProperties.approval_group_ids = nextProps.approval_group_ids || [];
+                this.buttonProperties.approval_user_ids = nextProps.approval_user_ids || [];
+            }
         });
 
         onWillStart(async () => {
@@ -465,6 +516,21 @@ export class ButtonProperties extends Component {
             // so no need to re-fetch on prop updates.
             this.actionOptions = await this._loadActionOptions();
             await this.loadAllGroups();
+            await this.loadAllUsers();
+            this.state.hasApproval = await this.orm.searchCount('ir.model', [['model', '=', 'approval.request']]) > 0;
+            if (this.state.hasApproval && this.buttonProperties.type === 'object' && this.buttonProperties.name) {
+                const rules = await this.orm.searchRead('cyllo.studio.approval.rule', [
+                    ['model_id.model', '=', this.modelName],
+                    ['method', '=', this.buttonProperties.name],
+                    ['active', '=', true]
+                ], ['approver_group_ids', 'approver_user_ids', 'domain']);
+                if (rules.length) {
+                    this.buttonProperties.approval = true;
+                    this.buttonProperties.approval_domain = rules[0].domain;
+                    this.buttonProperties.approval_group_ids = rules[0].approver_group_ids;
+                    this.buttonProperties.approval_user_ids = rules[0].approver_user_ids;
+                }
+            }
         });
     }
 
@@ -473,8 +539,18 @@ export class ButtonProperties extends Component {
         this.state.allGroups = Object.fromEntries(groups.map(g => [String(g.id), g.full_name]));
     }
 
+    async loadAllUsers() {
+        const users = await this.orm.searchRead(
+            "res.users", [["share", "=", false]], ["id", "display_name"], { limit: 0 });
+        this.state.allUsers = Object.fromEntries(users.map(u => [String(u.id), u.display_name]));
+    }
+
     get groupsAllValues() {
         return this.state.allGroups || {};
+    }
+
+    get usersAllValues() {
+        return this.state.allUsers || {};
     }
 
     get groupsSelectedValues() {
@@ -484,6 +560,31 @@ export class ButtonProperties extends Component {
     updateGroupIds(selectedStrings) {
         this.buttonProperties.groupIds = selectedStrings.map(s => parseInt(s, 10));
         this.autoSave();
+    }
+
+    /**
+     * The model that owns the button's method, and therefore the model the
+     * approval rule has to be stored under. It must be the same value the
+     * rule is read back with (onWillStart / onWillUpdateProps both query
+     * model_id.model against this.modelName) — writing under one model and
+     * reading under another is why a rule saved inside a One2Many subview
+     * could never be found again.
+     */
+    get approvalModel() {
+        return this.modelName || this.state.viewDetails?.model || "";
+    }
+
+    get approvalGroupsSelectedValues() {
+        return (this.buttonProperties.approval_group_ids || []).map(id => String(id));
+    }
+
+    get approvalUsersSelectedValues() {
+        return (this.buttonProperties.approval_user_ids || []).map(id => String(id));
+    }
+
+    async updateApprovalUserIds(selectedStrings) {
+        this.buttonProperties.approval_user_ids = selectedStrings.map(s => parseInt(s, 10));
+        await this._saveApprovalRule();
     }
 
     /**
@@ -784,6 +885,15 @@ async _loadActionOptions() {
             invisible: this.buttonProperties.invisible,
             icon: this.buttonProperties.icon,
             hotKey: this.buttonProperties.hotKey,
+            approval: this.buttonProperties.approval,
+            approval_domain: this.buttonProperties.approval_domain,
+            approval_group_ids: this.buttonProperties.approval_group_ids,
+            approval_user_ids: this.buttonProperties.approval_user_ids,
+            // The arch is saved against viewDetails.model, but inside a
+            // One2Many subview the button's method lives on the relation
+            // model. Carry that separately so the rule written here matches
+            // the one /cyllo_studio/save_approval_rule writes.
+            approval_model: this.approvalModel,
         };
         if (!this.buttonProperties.path) {
             let cyxpath = this.el?.getAttribute("cyxpath");
@@ -897,7 +1007,81 @@ async _loadActionOptions() {
             }
         });
     }
+
+    /**
+     * Save the current approval rule state via the dedicated lightweight route.
+     * Does NOT touch the view arch and does NOT trigger a studio_reload, so the
+     * properties panel stays open.
+     */
+    async _saveApprovalRule() {
+        const modelName = this.approvalModel;
+        if (!modelName || !this.buttonProperties.name || this.buttonProperties.type !== 'object') {
+            return false;
+        }
+        const save = this.rpc('/cyllo_studio/save_approval_rule', {
+            model_name: modelName,
+            method: this.buttonProperties.name,
+            approval: !!this.buttonProperties.approval,
+            domain: this.buttonProperties.approval_domain || '[]',
+            group_ids: this.buttonProperties.approval_group_ids || [],
+            user_ids: this.buttonProperties.approval_user_ids || [],
+        });
+        // onWillUpdateProps re-reads the rule from the database to decide the
+        // toggle state. Parking the in-flight request here lets that read wait
+        // for it; otherwise the read wins the race, finds nothing yet, and
+        // flips the toggle back off even though the save is about to succeed.
+        this._approvalSave = save.catch(() => { });
+        try {
+            await save;
+            return true;
+        } catch (e) {
+            // Never fail silently: the panel would keep showing a rule that
+            // was not persisted, and the next autoSave would then archive it.
+            console.error('[ButtonProperties] _saveApprovalRule failed:', e);
+            this.notification.add({
+                title: _t("Approval Rule"),
+                message: _t("Unable to save the approval rule."),
+                description: e?.data?.message || e?.message || "",
+                type: "notification_panel",
+                notificationType: "warning",
+            });
+            return false;
+        }
+    }
+
+    async onApprovalToggleClick({ target }) {
+        const checked = target.checked;
+        this.buttonProperties.approval = checked;
+        if (!await this._saveApprovalRule()) {
+            // Roll the toggle back so the panel only ever shows a rule that
+            // actually reached the database.
+            this.buttonProperties.approval = !checked;
+        }
+    }
+
+    async updateApprovalGroupIds(selectedStrings) {
+        this.buttonProperties.approval_group_ids = selectedStrings.map(s => parseInt(s, 10));
+        await this._saveApprovalRule();
+    }
+
+    onApprovalDomainClick() {
+        this.state.validation = false;
+        this.addDialog(DomainSelectorDialog, {
+            resModel: this.approvalModel,
+            domain: this.buttonProperties.approval_domain || '[]',
+            isDebugMode: false,
+            onConfirm: async (domain) => {
+                this.buttonProperties.approval_domain = domain;
+                await this._saveApprovalRule();
+                this.state.validation = true;
+            },
+            onDiscard: () => {
+                this.state.validation = true;
+            }
+        });
+    }
 }
+
 ButtonProperties.components = {
     CustomSelection,
     CylloStudioDropdown,

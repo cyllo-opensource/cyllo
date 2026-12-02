@@ -20,6 +20,9 @@
 #
 #############################################################################
 from datetime import timedelta
+
+import pytz
+
 from odoo.tests.common import TransactionCase
 from odoo import fields
 
@@ -71,6 +74,22 @@ class TestProjectTaskPlanAllocation(TransactionCase):
             'date_assign': fields.Datetime.now(),
             'date_deadline': fields.Datetime.now(),
         })
+        cls.slot_start, cls.slot_end = cls._working_slot()
+
+    @classmethod
+    def _working_slot(cls):
+        """One hour inside the test employee's first working period next week,
+        so allocations pass cyllo_planning's working-hours check whatever
+        time, day or time zone the tests run in."""
+        calendar = cls.employee.resource_calendar_id or cls.env.company.resource_calendar_id
+        start = pytz.UTC.localize(fields.Datetime.now() + timedelta(days=7))
+        intervals = calendar._work_intervals_batch(
+            start, start + timedelta(days=7), resources=cls.employee.resource_id
+        )[cls.employee.resource_id.id]
+        begin, stop, _meta = next(iter(intervals))
+        begin = begin.astimezone(pytz.UTC).replace(tzinfo=None)
+        stop = stop.astimezone(pytz.UTC).replace(tzinfo=None)
+        return begin, min(begin + timedelta(hours=1), stop)
 
     def test_allocation_count_compute(self):
         """
@@ -81,8 +100,8 @@ class TestProjectTaskPlanAllocation(TransactionCase):
             'employee_id': self.employee.id,
             'user_id': self.user.id,
             'allocation_type_id': self.allocation_type.id,
-            'start_datetime': fields.Datetime.now(),
-            'end_datetime': fields.Datetime.now() + timedelta(hours=1),
+            'start_datetime': self.slot_start,
+            'end_datetime': self.slot_end,
         })
 
         self.task.invalidate_recordset(['plan_allocation_ids'])
@@ -126,8 +145,8 @@ class TestProjectTaskPlanAllocation(TransactionCase):
             'employee_id': self.employee.id,
             'user_id': self.user.id,
             'allocation_type_id': self.allocation_type.id,
-            'start_datetime': fields.Datetime.now(),
-            'end_datetime': fields.Datetime.now() + timedelta(hours=1),
+            'start_datetime': self.slot_start,
+            'end_datetime': self.slot_end,
         })
         self.assertEqual(alloc.project_id, self.project)
         self.assertFalse(alloc.task_id)
@@ -142,3 +161,59 @@ class TestProjectTaskPlanAllocation(TransactionCase):
         alloc._onchange_project_id()
         self.assertFalse(alloc.task_id)
 
+    def test_wizard_creates_one_allocation_per_employee(self):
+        """
+        Planning a task from the wizard creates one allocation per selected
+        employee, linked to the task and its project, and marks the task allocated.
+        """
+        second_employee = self.Employee.create({'name': 'Second Test Employee'})
+        wizard = self.env['project.plan.allocation'].create({
+            'task_id': self.task.id,
+            'employee_ids': [(6, 0, [self.employee.id, second_employee.id])],
+            'allocation_type_id': self.allocation_type.id,
+            'start_datetime': self.slot_start,
+            'end_datetime': self.slot_end,
+        })
+        wizard.action_plan_task_allocations()
+
+        allocations = self.task.plan_allocation_ids
+        self.assertEqual(allocations.employee_id, self.employee | second_employee)
+        self.assertEqual(allocations.task_id, self.task)
+        self.assertEqual(allocations.project_id, self.project)
+        self.assertTrue(self.task.is_allocated)
+        self.assertEqual(self.task.allocation_count, 2)
+
+    def _plan_from_wizard(self, **values):
+        """Run the planning wizard for the test task and employee."""
+        self.env['project.plan.allocation'].create({
+            'task_id': self.task.id,
+            'employee_ids': [(6, 0, self.employee.ids)],
+            'allocation_type_id': self.allocation_type.id,
+            'start_datetime': self.slot_start,
+            'end_datetime': self.slot_end,
+            **values,
+        }).action_plan_task_allocations()
+
+    def test_task_no_longer_allocated_after_allocations_deleted(self):
+        """
+        Deleting a task's allocations clears its allocated state, so it can be
+        planned again.
+        """
+        self._plan_from_wizard()
+        self.assertTrue(self.task.is_allocated)
+        self.task.plan_allocation_ids.unlink()
+        self.assertFalse(self.task.is_allocated)
+        self.assertEqual(self.task.allocation_count, 0)
+
+    def test_allocation_count_per_task_when_read_together(self):
+        """Reading several tasks at once gives each task its own allocation count."""
+        unplanned_task = self.Task.create({'name': 'Unplanned Task', 'project_id': self.project.id})
+        self._plan_from_wizard()
+        tasks = self.task | unplanned_task
+        tasks.invalidate_recordset(['allocation_count'])
+        self.assertEqual(tasks.mapped('allocation_count'), [1, 0])
+
+    def test_wizard_description_saved_on_allocations(self):
+        """The description typed in the wizard is saved on the allocations."""
+        self._plan_from_wizard(description='Install the new server rack')
+        self.assertEqual(self.task.plan_allocation_ids.description, 'Install the new server rack')

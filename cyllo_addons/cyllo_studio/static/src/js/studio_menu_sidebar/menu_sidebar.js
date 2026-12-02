@@ -9,6 +9,7 @@ import { _t } from "@web/core/l10n/translation";
 import { sprintf } from "@web/core/utils/strings";
 import { registry } from "@web/core/registry";
 import { clearUncommittedChanges } from "@web/webclient/actions/action_service";
+import { FALLBACK_APP_ICON_HTML } from "@cyllo_base/js/svg_icon_cache";
 
 // Cyllo Studio's own menu editor rail. Moved here from cyllo_base — regular
 // (non-Studio) app navigation now uses the simpler rail in
@@ -109,13 +110,16 @@ export class MenuSideBar extends Component {
     }
 
     async getSvg(svgPath, containerId) {
-        const iconSvgPath = `${svgPath.split(',')[0]}/${svgPath.split(',')[1]}`;
+        if (!svgPath || !svgPath.includes(',')) return;
+        const [module, path] = svgPath.split(',');
+        const iconSvgPath = `/${module.trim()}/${path.trim()}`;
         try {
             const response = await fetch(iconSvgPath);
             const data = await response.text();
             const svgContainer = this.cyLeftSidebar.el?.querySelector(`#${containerId}`);
-            if (svgContainer && response.status === 200) {
-                svgContainer.innerHTML = data;
+            if (svgContainer) {
+                svgContainer.innerHTML =
+                    response.status === 200 ? data : FALLBACK_APP_ICON_HTML;
             }
             this.cyLeftSidebar.el?.querySelectorAll(
                 ".cy-left-sidebar .cy-svg-container *[style*='#26261A'], .cy-left-sidebar .cy-svg-container [fill='#26261A'], .cy-left-sidebar .cy-svg-container .bg"

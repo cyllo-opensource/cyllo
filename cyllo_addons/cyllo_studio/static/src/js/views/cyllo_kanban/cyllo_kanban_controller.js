@@ -98,6 +98,16 @@ export class CylloKanbanController extends KanbanController {
             this.addDialog(ReportCreationDialog, {});
             return;
         }
+        if (this.props.resModel === 'mail.template') {
+            return this.action.doAction({
+                type: 'ir.actions.client',
+                tag: 'edit_email_template',
+                params: {
+                    template_id: false,
+                    res_model_id: this.env.searchModel?.globalContext?.default_model_id || false,
+                }
+            });
+        }
         return super.createRecord();
     }
 

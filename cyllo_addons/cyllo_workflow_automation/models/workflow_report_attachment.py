@@ -21,8 +21,8 @@
 #############################################################################
 import base64
 import calendar
-import logging
 from datetime import timedelta
+import logging
 
 from odoo import api, fields, models
 

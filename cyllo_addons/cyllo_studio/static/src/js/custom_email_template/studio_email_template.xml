@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="cyllo_studio.edit_email_template" owl="1">
+        <div class="cy-report d-flex flex-column w-100 p-2 o_web_studio_email_template_editor h-100">
+            <!-- Header -->
+            <div class="cy-report-hdr">
+                <span class="cy-current-model cy-bc-trail">
+                    <a href="#" class="cy-bc-prev" t-on-click.prevent="closeEditor">Email Templates</a>
+                    <i class="ri-arrow-right-s-line cy-bc-sep"/>
+                    <span class="cy-bc-field" t-if="state.template" t-esc="state.template.name"/>
+                    <span class="cy-bc-field" t-else="">New Template</span>
+                </span>
+                <div class="d-flex align-items-center justify-content-end cy-nav-menu pe-2">
+                    <button type="button" class="btn btn-secondary me-1" t-att-disabled="!state.canUndo"
+                            title="Undo" t-on-click="undo">
+                        <i class="fa fa-undo me-1"/>Undo
+                    </button>
+                    <button type="button" class="btn btn-secondary me-2" t-att-disabled="!state.canRedo"
+                            title="Redo" t-on-click="redo">
+                        <i class="fa fa-repeat me-1"/>Redo
+                    </button>
+                    <button type="button" class="btn btn-secondary me-1" t-on-click="testTemplate">
+                        <i class="fa fa-paper-plane me-1"/>Test
+                    </button>
+                    <button class="btn btn-primary" t-on-click="saveTemplate">
+                        <i class="ri-save-line me-1"/>Save
+                    </button>
+                    <button class="btn btn-secondary me-2" t-on-click="closeEditor">
+                        <i class="ri-logout-box-r-line me-1"/>Close
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Main Editor Area -->
+            <div class="o_web_studio_report_editor_main d-flex flex-grow-1 overflow-hidden">
+                <section t-if="state.showTemplatePicker" class="cy-email-start-picker">
+                    <div class="cy-email-start-picker__intro">
+                        <span class="cy-email-start-picker__eyebrow"><i class="ri-sparkling-line"/> EMAIL DESIGN</span>
+                        <h1>Choose a starting point</h1>
+                        <p>Pick a starter design or reuse a saved Email Marketing mailing.</p>
+                    </div>
+                    <nav class="cy-email-start-picker__tabs">
+                        <button type="button" t-attf-class="#{state.pickerTab === 'starters' ? 'active' : ''}" t-on-click="() => this.setPickerTab('starters')">
+                            <i class="ri-layout-grid-line"/> Starter designs
+                        </button>
+                        <button type="button" t-attf-class="#{state.pickerTab === 'mailings' ? 'active' : ''}" t-on-click="() => this.setPickerTab('mailings')">
+                            <i class="ri-star-line"/> Saved Email Marketing
+                            <span class="cy-email-start-picker__count" t-esc="state.mailingTemplates.length"/>
+                        </button>
+                    </nav>
+                    <div t-if="state.pickerTab === 'starters'" class="cy-email-start-picker__grid">
+                        <button t-foreach="starterDesigns" t-as="design" t-key="design.id" type="button" class="cy-email-start-card" t-on-click="() => this.chooseStarter(design)">
+                            <span class="cy-email-start-card__preview"><i t-att-class="design.icon"/><span/><span/><span/></span>
+                            <strong t-esc="design.name"/><small t-esc="design.description"/>
+                        </button>
+                    </div>
+                    <div t-if="state.pickerTab === 'mailings'" class="cy-email-start-picker__grid">
+                        <button t-foreach="state.mailingTemplates" t-as="mailing" t-key="mailing.id" type="button" class="cy-email-start-card" t-on-click="() => this.chooseMailing(mailing)">
+                            <span class="cy-email-start-card__preview cy-email-start-card__preview--mailing"><i class="ri-star-fill"/><span/><span/><span/></span>
+                            <strong t-esc="mailing.subject || 'Untitled mailing'"/><small t-esc="mailing.preview || 'Saved Email Marketing template'"/>
+                        </button>
+                        <div t-if="!state.mailingTemplates.length" class="cy-email-start-picker__empty">
+                            <i class="ri-star-line"/><strong>No saved mailings yet</strong>
+                            <span>Star an email in Email Marketing to reuse it here.</span>
+                        </div>
+                    </div>
+                </section>
+                <!-- Canvas -->
+                <div t-if="!state.showTemplatePicker" class="o_web_studio_report_editor_canvas cy-email-canvas d-flex flex-column flex-grow-1 position-relative">
+                    <!-- Top bar for desktop/mobile toggle -->
+                    <div class="cy-email-toolbar">
+                        <div class="cy-email-device-switch" role="group" aria-label="Preview device">
+                            <button type="button" t-attf-class="cy-email-device-btn #{state.device === 'desktop' ? 'active' : ''}"
+                                    title="Desktop view" t-on-click="() => state.device = 'desktop'">
+                                <i class="ri-computer-line"/><span>Desktop</span>
+                            </button>
+                            <button type="button" t-attf-class="cy-email-device-btn #{state.device === 'mobile' ? 'active' : ''}"
+                                    title="Mobile view" t-on-click="() => state.device = 'mobile'">
+                                <i class="ri-smartphone-line"/><span>Mobile</span>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Email Content Area -->
+                    <div t-attf-class="cy-email-sheet flex-grow-1 #{state.device === 'mobile' ? 'cy-email-sheet--mobile' : ''}">
+                        <div class="cy-email-meta">
+                            <div class="cy-email-meta__row cy-email-model-row">
+                                <label class="cy-email-meta__label">Applies to</label>
+                                <ModelSelector t-if="canChangeModel" id="'cy_email_model'" value="state.modelLabel"
+                                               onModelSelected.bind="onModelSelected"/>
+                                <span t-else="" class="cy-email-meta__value" t-esc="state.modelLabel"/>
+                            </div>
+                            <div class="cy-email-meta__row">
+                                <label class="cy-email-meta__label" for="cy_email_subject">Subject</label>
+                                <input id="cy_email_subject" type="text" class="cy-email-meta__input" placeholder="Email subject" t-model="state.templateData.subject"/>
+                            </div>
+                            <div class="cy-email-meta__row">
+                                <label class="cy-email-meta__label" for="cy_email_preview">Preview text</label>
+                                <input id="cy_email_preview" type="text" class="cy-email-meta__input" placeholder="Shown next to the subject in the inbox" t-model="state.templateData.preview"/>
+                            </div>
+                        </div>
+                        <div t-attf-class="o_web_studio_report_editor_iframe_container cy-email-wysiwyg flex-grow-1 position-relative #{state.device === 'mobile' ? 'cy-email-wysiwyg--mobile' : ''}">
+                            <Wysiwyg options="wysiwygOptions"
+                                     startWysiwyg="(wysiwyg) => this.onWysiwygStart(wysiwyg)"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Sidebar -->
+                <aside t-if="!state.showTemplatePicker" class="o_web_studio_report_editor_sidebar cy-email-sidebar d-flex flex-column">
+                    <div class="cy-email-sidebar__heading">
+                        <div class="cy-email-sidebar__eyebrow"><i class="ri-magic-line"/> EMAIL BUILDER</div>
+                        <h2>Email design</h2>
+                        <p>Build and style your message</p>
+                    </div>
+                    <ul class="nav nav-tabs cy-email-sidebar__tabs" role="tablist">
+                        <li class="nav-item" t-foreach="['blocks','customize','theme','settings']" t-as="tab" t-key="tab">
+                            <a href="#" role="tab" t-att-aria-selected="state.tab === tab"
+                               t-attf-class="nav-link #{state.tab === tab ? 'active' : ''}"
+                               t-on-click.prevent="() => state.tab = tab">
+                                <i t-attf-class="#{tab === 'blocks' ? 'ri-layout-grid-line' : tab === 'customize' ? 'ri-equalizer-line' : tab === 'theme' ? 'ri-palette-line' : 'ri-settings-3-line'}"/>
+                                <span t-esc="tab[0].toUpperCase() + tab.slice(1)"/>
+                            </a>
+                        </li>
+                    </ul>
+                    <div class="cy-email-sidebar__content flex-grow-1 overflow-auto">
+                        <div t-if="state.tab === 'blocks'">
+                            <div class="cy-email-sidebar__section-heading">
+                                <div><h3>Content blocks</h3><p>Drag a block into your email</p></div>
+                                <span class="cy-email-sidebar__count" t-esc="blocks.length"/>
+                            </div>
+                            <div t-foreach="blockCategories" t-as="category" t-key="category" class="cy-email-block-category">
+                                <h4 class="cy-email-block-category__title" t-esc="category"/>
+                                <div class="cy-email-block-grid">
+                                    <t t-foreach="blocks" t-as="emailBlock" t-key="emailBlock.id">
+                                        <button t-if="emailBlock.category === category" type="button" class="cy-email-block-card"
+                                                draggable="true" t-on-dragstart="(ev) => this.onBlockDragStart(ev, emailBlock)"
+                                                t-on-click="() => this.insertBlock(emailBlock.id)">
+                                            <span class="cy-email-block-card__icon"><i t-att-class="emailBlock.icon"/></span>
+                                            <span t-esc="emailBlock.label"/>
+                                            <i class="ri-add-line cy-email-block-card__add"/>
+                                        </button>
+                                    </t>
+                                </div>
+                            </div>
+                            <div class="cy-email-sidebar__tip"><i class="ri-lightbulb-line"/><span><strong>Quick tip</strong> — click to add, or drag a block onto the canvas.</span></div>
+                        </div>
+                        <div t-if="state.tab === 'customize'">
+                            <div class="cy-email-sidebar__section-heading"><div><h3>Element style</h3><p>Fine-tune the selected content</p></div>
+                                <button t-if="state.canRemove" type="button" class="cy-email-remove-block" t-on-click.stop="removeSelectedBlock">
+                                    <i class="ri-delete-bin-6-line"/> Remove
+                                </button>
+                            </div>
+                            <div t-if="!state.selected" class="cy-email-sidebar__empty">
+                                <span class="cy-email-sidebar__empty-icon"><i class="ri-cursor-line"/></span>
+                                <strong>Select an element</strong><span>Click any content in your email preview to customize it.</span>
+                            </div>
+                            <t t-else="">
+                                <div class="cy-email-control-group"><label class="form-label">Text color</label>
+                                    <input type="color" class="form-control form-control-color" t-att-value="state.style.color" t-on-input="(ev) => this.applyStyle('color', ev.target.value)"/></div>
+                                <div class="cy-email-control-group"><label class="form-label">Background</label>
+                                    <input type="color" class="form-control form-control-color" t-att-value="state.style.backgroundColor" t-on-input="(ev) => this.applyStyle('backgroundColor', ev.target.value)"/></div>
+                                <div class="cy-email-control-group"><label class="form-label">Font size <span>(px)</span></label>
+                                    <input type="number" class="form-control" t-att-value="state.style.fontSize" t-on-input="(ev) => this.applyStyle('fontSize', ev.target.value + 'px')"/></div>
+                                <div class="cy-email-control-group"><label class="form-label">Padding <span>(px)</span></label>
+                                    <input type="number" class="form-control" t-att-value="state.style.padding" t-on-input="(ev) => this.applyStyle('padding', ev.target.value + 'px')"/></div>
+                                <div class="cy-email-control-group"><label class="form-label">Text alignment</label>
+                                    <select class="form-select" t-att-value="state.style.textAlign" t-on-change="(ev) => this.applyStyle('textAlign', ev.target.value)">
+                                        <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+                                    </select></div>
+                                <!-- Link URL field — only shown when a button / link is selected -->
+                                <div t-if="state.isLink" class="cy-email-control-group cy-email-control-group--link">
+                                    <label class="form-label">
+                                        <i class="ri-links-line me-1"/>Link URL
+                                    </label>
+                                    <input type="text"
+                                           class="form-control"
+                                           placeholder="https://example.com"
+                                           t-att-value="state.linkHref"
+                                           t-on-input="(ev) => this.onLinkHrefInput(ev.target.value)"
+                                           t-on-change="(ev) => this.applyHref(ev.target.value)"
+                                           t-on-keydown="(ev) => ev.key === 'Enter' &amp;&amp; this.applyHref(ev.target.value)"/>
+                                    <small class="text-muted">Enter the destination URL for this button or link.</small>
+                                </div>
+                            </t>
+
+                        </div>
+                        <div t-if="state.tab === 'theme'">
+                            <div class="cy-email-sidebar__section-heading"><div><h3>Choose a theme</h3><p>Set the overall look and feel</p></div></div>
+                            <div class="cy-email-theme-list">
+                                <button t-foreach="themes" t-as="theme" t-key="theme.id" type="button" class="cy-email-theme-card" t-on-click="() => this.applyTheme(theme)">
+                                    <span t-attf-class="cy-email-theme-card__preview cy-email-theme-card__preview--#{theme.id}"><span/><span/><span/></span>
+                                    <span class="cy-email-theme-card__label"><strong t-esc="theme.label"/><i class="ri-arrow-right-line"/></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div t-if="state.tab === 'settings'">
+                            <div class="cy-email-sidebar__section-heading"><div><h3>Delivery settings</h3><p>Configure template details and recipients</p></div></div>
+                            <div class="cy-email-control-group"><label class="form-label">Template name</label><input type="text" class="form-control" placeholder="e.g. Welcome email" t-model="state.templateData.name"/></div>
+                            <div class="cy-email-control-group"><label class="form-label">From</label><input type="text" class="form-control" placeholder="sender@example.com" t-model="state.templateData.email_from"/></div>
+                            <div class="cy-email-control-group"><label class="form-label">To (emails)</label><input type="text" class="form-control" placeholder="recipient@example.com" t-model="state.templateData.email_to"/></div>
+                            <div class="cy-email-control-group"><label class="form-label">CC</label><input type="text" class="form-control" placeholder="Optional" t-model="state.templateData.email_cc"/></div>
+                            <div class="cy-email-control-group"><label class="form-label">Reply-to</label><input type="text" class="form-control" placeholder="Optional" t-model="state.templateData.reply_to"/></div>
+                        </div>
+                    </div>
+                    <div class="cy-email-sidebar__footer"><i class="ri-shield-check-line"/> Changes are saved with your template</div>
+                </aside>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="cyllo_studio.EmailTemplateTestDialog" owl="1">
+        <Dialog title="'Test Email'" size="'md'">
+            <div class="text-muted mb-3">Send a sample of the current email design to the address below.</div>
+            <label for="cyllo_email_test_recipients" class="form-label fw-bold">Recipients</label>
+            <textarea id="cyllo_email_test_recipients" class="form-control" rows="3"
+                      placeholder="email@example.com" t-model="state.emailTo"/>
+            <small class="text-muted">Enter one or more addresses, one per line.</small>
+            <div class="mt-3"><strong>Subject:</strong> <t t-esc="props.subject"/></div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="sendTest" t-att-disabled="state.sending">
+                    <i t-if="state.sending" class="fa fa-spinner fa-spin me-1"/>Send test
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

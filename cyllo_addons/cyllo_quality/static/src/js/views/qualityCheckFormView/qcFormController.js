@@ -51,3 +51,4 @@ export const qualityCheckFormView = {
 };
 
 registry.category("views").add("quality_check_view", qualityCheckFormView);
+

@@ -73,10 +73,10 @@ function evaluatePlaceholder(placeholder, record) {
 
 
 patch(Field, {
-     /**
-     * Extend parseFieldNode to support custom attributes like
-     * `cy-xpath` and `striped` for Cyllo Studio.
-     */
+    /**
+    * Extend parseFieldNode to support custom attributes like
+    * `cy-xpath` and `striped` for Cyllo Studio.
+    */
     parseFieldNode() {
         let data = super.parseFieldNode(...arguments);
         const MainPath = arguments[0].getAttribute("cy-xpath");
@@ -111,9 +111,9 @@ export class CylloField extends Field {
         this.state = useState({
             viewActionid: true,
             isEditingButton: false,
-            isEditingSmartButton : false,
-            isStudioEdit : false,
-            isEditingNewButton :false,
+            isEditingSmartButton: false,
+            isStudioEdit: false,
+            isEditingNewButton: false,
         });
         this.cyStudioReadonly = ["ir.model.access", "ir.rule"].includes(this.action.currentController?.action.res_model)
         onMounted(async () => {

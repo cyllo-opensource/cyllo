@@ -18,7 +18,7 @@
                      style="margin-left: 10px;">
                     <div class="qc-detail">
                         <p class="text-muted mb-2">Quality Control Point: <b><t t-esc="props.quality_check.quality_control_id[1]"/></b></p>
-                        <p class="text-muted mb-2">Quality Check: <b><t t-esc="props.quality_check_action.quality_check_id[1]"/></b></p>
+                        <p class="text-muted mb-2">Quality Check: <b><t t-esc="props.quality_check.reference"/></b></p>
                     </div>
                     <div class="qc-team-user">
                         <p class="text-muted mb-2">Quality Team: <b><t t-esc="props.quality_check.quality_team_id ? props.quality_check.quality_team_id[1] : ''"/></b></p>
@@ -33,17 +33,19 @@
                         </div>
                     </div>
                  </div>
-                 <div class="quality-type d-flex justify-content-between align-items-center">
-                     <div class="d-flex align-items-center gap-2 text-center"
-                          t-if="props.quality_check_action.inspection_type_id[1] == 'Measure'">
-                        <h6 class="text-muted mb-0 check-type">Add Measurement<span class="text-danger">*</span></h6>
-                         <input type="text" class="form-control w-50 check-value" placeholder="Enter the value..."
-                                t-model='state.qcValue' required="required"/>
-                         <t t-if="props.quality_check_action.unit_id" t-esc="props.quality_check_action.unit_id[1]"/>
-                         <t t-elif="props.quality_check_action.unit_value and props.quality_check_action.unit_value.unit" t-esc="props.quality_check_action.unit_value.unit['name']"/>
-                         <span class="ms-2 text-muted" t-if="props.quality_check_action.measure_start or props.quality_check_action.measure_end">
-                             [<t t-esc="props.quality_check_action.measure_start"/> - <t t-esc="props.quality_check_action.measure_end"/>]
-                         </span>
+                 <div class="quality-type d-flex justify-content-between align-items-center" style="margin-left: 10px;">
+                     <div class="d-flex align-items-center gap-2 flex-wrap"
+                         t-if="props.quality_check_action.inspection_type_id[1] == 'Measure'">
+                         <label class="form-label mb-0 text-muted text-nowrap">Add Measurement<span class="text-danger">*</span></label>
+                         <input type="number" class="form-control check-value" style="max-width: 130px;" placeholder="Enter the value..." t-model="state.qcValue" required="required"/>
+                         <span class="text-muted text-nowrap" t-if="props.quality_check_action.unit_id" t-esc="props.quality_check_action.unit_id[1]"/>
+                         <span class="text-muted text-nowrap"
+                              t-elif="props.quality_check_action.unit_value and props.quality_check_action.unit_value.unit"
+                              t-esc="props.quality_check_action.unit_value.unit['name']"/>
+                         <span class="text-muted text-nowrap"
+                              t-if="props.quality_check_action.measure_start or props.quality_check_action.measure_end">
+                            [<t t-esc="props.quality_check_action.measure_start"/>-<t t-esc="props.quality_check_action.measure_end"/>]
+                        </span>
                      </div>
                      <div class="d-flex align-items-center gap-2 text-center"
                           t-if="props.quality_check_action.inspection_type_id[1] == 'Take a picture'">
@@ -51,12 +53,12 @@
                          <input type="file" class="image-uploader check-value" accept="image/*" t-on-change="onImageChange"/>
 
                      </div>
-                     <div class="add_notes" t-if="!state.addNote">
+                 </div>
+                 <div class="add_notes mt-2" style="margin-left: 10px;" t-if="!state.addNote">
                         <button class="btn btn-outline-primary me-2" t-on-click="addNote">
                            <i class="ri-add-line"/>
                             Add Note
                         </button>
-                     </div>
                  </div>
                  <div t-if="state.addNote">
                     <textarea t-model="state.qualityCheckNote" class="form-control my-2" placeholder="Add your note"/>

@@ -214,4 +214,3 @@ CylloNotebook.props = {
     autofocus: {type: String, optional: true},
     invisible: {type: String, optional: true},
 };
-Notebook.template = 'cyllo_studio.Notebook'

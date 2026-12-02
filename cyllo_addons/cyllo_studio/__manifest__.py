@@ -31,18 +31,20 @@
     'company': "Cyllo",
     'maintainer': "Cyllo",
     'website': "https://www.cyllo.com",
-    'depends': ['web', 'web_hierarchy', 'mail', 'cyllo_base', 'cyllo_web'],
+    'depends': ['web', 'web_hierarchy', 'mail', 'cyllo_base', 'cyllo_web', 'mass_mailing'],
     'post_init_hook': 'post_init_hook',
     'data': [
         'security/studio_group.xml',
         'security/ir.model.access.csv',
         'views/open_studio_action.xml',
+        'views/webclient_templates.xml',
         'views/ir_actions_report_views.xml',
         'views/ir_model_access_views.xml',
         'views/ir_rule_views.xml',
         'views/ir_model_fields.xml',
         'views/qr_analytics_views.xml',
         'views/report_template_library_views.xml',
+        'views/email_template_views.xml',
     ],
     'assets': {
     'web_editor.backend_assets_wysiwyg': [
@@ -78,6 +80,7 @@
             'cyllo_studio/static/src/css/style.css',
             'cyllo_studio/static/src/css/theme_rtl.scss',
             'cyllo_studio/static/src/css/report_kanban.scss',
+            'cyllo_studio/static/src/css/email_template_kanban.scss',
 
             'cyllo_studio/static/src/js/web_client.js',
             'cyllo_studio/static/src/js/web_client.xml',
@@ -87,6 +90,7 @@
             'cyllo_studio/static/src/js/action_container.js',
             'cyllo_studio/static/src/js/action_container.xml',
             'cyllo_studio/static/src/js/select_create_dialog.js',
+            'cyllo_studio/static/src/js/form_view_dialog.js',
 
             'cyllo_studio/static/src/js/root/studio_wrapper_main.js',
             'cyllo_studio/static/src/js/root/studio_wrapper_main.xml',
@@ -114,6 +118,10 @@
             'cyllo_studio/static/src/js/navbar/navbar.js',
             'cyllo_studio/static/src/js/navbar/navbar.xml',
             'cyllo_studio/static/src/js/navbar/new_app_ai.scss',
+
+            'cyllo_studio/static/src/js/navbar/export_import/export_import_dialog.js',
+            'cyllo_studio/static/src/js/navbar/export_import/export_import_dialog.xml',
+            'cyllo_studio/static/src/js/navbar/export_import/export_import_dialog.scss',
 
             'cyllo_studio/static/src/js/navbar/view_selection_dropdown/*.js',
             'cyllo_studio/static/src/js/navbar/view_selection_dropdown/*.xml',
@@ -304,6 +312,7 @@
 
             'cyllo_studio/static/src/js/preview/*.js',
             'cyllo_studio/static/src/js/preview/*.xml',
+            'cyllo_studio/static/src/js/preview/*.scss',
 
             # 'cyllo_studio/static/src/js/control_panel/UndoRedo/UndoRedo.js',
             # 'cyllo_studio/static/src/js/control_panel/UndoRedo/UndoRedo.xml',
@@ -318,7 +327,11 @@
             'cyllo_studio/static/src/js/custom_report/studio_report_setup_sidebar.xml',
             'cyllo_studio/static/src/js/custom_report/studio_report_qr_wizard.xml',
             'cyllo_studio/static/src/js/custom_report/studio_report.xml',
-            'cyllo_studio/static/src/js/custom_report/studio_report.css'
+            'cyllo_studio/static/src/js/custom_report/studio_report.css',
+            'cyllo_studio/static/src/js/custom_email_template/studio_email_template.js',
+            'cyllo_studio/static/src/js/custom_email_template/email_blocks.js',
+            'cyllo_studio/static/src/js/custom_email_template/studio_email_template.xml',
+            'cyllo_studio/static/src/js/custom_email_template/studio_email_template.scss'
         ]
     },
     'license': 'LGPL-3',

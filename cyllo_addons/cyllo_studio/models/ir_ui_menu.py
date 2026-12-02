@@ -80,6 +80,14 @@ class IrUiMenu(models.Model):
             menus_domain = expression.AND([menus_domain, [('id', 'not in', blacklisted_menu_ids)]])
         menus = self.with_context({'ir.ui.menu.full_list': True}).search(menus_domain) if studio_mode else self.search(menus_domain)
         menu_items = menus.read(fields)
+        fallback_icon = 'cyllo_base,static/src/icons/demo_app-icon.svg'
+        root_ids = set(menu_roots.ids)
+        for menu_item in menu_items:
+            if menu_item['id'] in root_ids and not menu_item.get('web_icon'):
+                menu_item['web_icon'] = fallback_icon
+        for root_item in menu_roots_data:
+            if not root_item.get('web_icon'):
+                root_item['web_icon'] = fallback_icon
         xmlids = (menu_roots + menus)._get_menuitems_xmlids()
 
         # add roots at the end of the sequence, so that they will overwrite

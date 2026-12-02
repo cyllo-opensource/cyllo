@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { useService } from "@web/core/utils/hooks";
+import { useService, useBus } from "@web/core/utils/hooks";
 import { Component, onWillStart, useState, useExternalListener, useRef, useEffect, status } from "@odoo/owl";
 import { QualityAction } from "@cyllo_quality/js/components/qualityAction/qualityAction";
 
@@ -7,10 +7,17 @@ export class QualityCheck extends Component {
     static components = { QualityAction }
     setup() {
         useExternalListener(document, "click", this.handleExternalClick);
-        this.env.bus.addEventListener("GET_QUALITY_ACTIONS", () => {
-            this.state.isActive = true
-            this.getActions()
-        })
+        if (this.env.bus) {
+            useBus(this.env.bus, "GET_QUALITY_ACTIONS", () => {
+                this.state.isActive = true;
+                this.getActions();
+            });
+            useBus(this.env.bus, "RELOAD_QC_DATA", () => {
+                if (status(this) !== "destroyed") {
+                    this.getActions();
+                }
+            });
+        }
         useEffect(() => {
             this.state.isActive = false
             this.getActions()
@@ -22,6 +29,7 @@ export class QualityCheck extends Component {
             modalOpen: false,
             isActive: false,
         })
+        this.actionsRequestId = 0
         this.root = useRef('root')
 
         onWillStart(async () => {
@@ -44,7 +52,17 @@ export class QualityCheck extends Component {
 
     async getActions() {
         if (status(this) !== 'destroyed') {
-            this.state.qualityActions = await this.orm.call("quality.check", "get_quality_check_actions", [this.props.qualityCheckIds])
+            const requestId = ++this.actionsRequestId;
+            const qualityCheckIds = this.props.qualityCheckIds?.length
+                ? this.props.qualityCheckIds
+                : (this.props.resId ? [this.props.resId] : []);
+            this.state.qualityActions = [];
+            const qualityActions = qualityCheckIds.length
+                ? await this.orm.call("quality.check", "get_quality_check_actions", [qualityCheckIds])
+                : [];
+            if (status(this) !== 'destroyed' && requestId === this.actionsRequestId) {
+                this.state.qualityActions = qualityActions;
+            }
         }
     }
 }

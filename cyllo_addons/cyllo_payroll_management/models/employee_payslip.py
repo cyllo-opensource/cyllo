@@ -339,39 +339,22 @@ class EmployeePayslip(models.Model):
 
     @api.onchange('employee_id', 'start_date', 'to_date', 'contract_id')
     def _onchange_employee_id(self):
-        """Update contract and worked days when employee, dates, or contract change"""
+        """Keep the selected contract aligned with the employee and dates."""
         if not self.employee_id or not self.start_date or not self.to_date:
             return
         employee_id = self.employee_id
         start_date = self.start_date
         to_date = self.to_date
 
-        # Reset contract and worked days if employee or dates are not set
+        # Keep the contract in sync with the selected employee and payslip dates.
         if not self.env.context.get('contract') or not self.contract_id:
             contract_ids = self.get_employee_contract(employee_id, start_date,
                                                       to_date)
             if not contract_ids:
                 self.contract_id = False
-                self.employee_worked_days_ids = False
                 return
             self.contract_id = self.env['hr.contract'].sudo().browse(
                 contract_ids[0])
-
-        # Update structure and worked days based on the contract
-        self.structure_id = self.contract_id.employee_salary_structure_id or self.structure_id
-        employee_contracts = self.env['hr.contract'].sudo().browse(
-            [self.contract_id.id])
-        worked_days_line_ids = self.get_worked_day_lines(employee_id,
-                                                         start_date, to_date,
-                                                         employee_contracts[0])
-        self.employee_worked_days_ids = [fields.Command.clear()]
-        self.employee_worked_days_ids = [fields.Command.create(rec) for rec in
-                                         worked_days_line_ids]
-        self.commission_report_ids = [fields.Command.clear()]
-        input_line_values = self.get_input_line_ids(employee_id, start_date, to_date)
-        self.employee_payslip_input_ids = [fields.Command.clear()]
-        self.employee_payslip_input_ids = [fields.Command.create(record) for
-                                           record in input_line_values]
         return
 
     @api.model
@@ -629,26 +612,64 @@ class EmployeePayslip(models.Model):
             if payslip.commission_report_ids:
                 payslip.commission_report_ids.write({'payslip_id': payslip.id})
 
+    def _prepare_payslip_computation(self):
+        """Refresh computed worked days and inputs before salary rules run."""
+        self.ensure_one()
+        payslip = self
+        contract = payslip.contract_id
+        if not contract or contract.employee_id != payslip.employee_id:
+            contract_ids = payslip.get_employee_contract(
+                payslip.employee_id, payslip.start_date, payslip.to_date
+            )
+            contract = self.env['hr.contract'].sudo().browse(contract_ids[:1])
+            payslip.contract_id = contract
+        if not contract:
+            raise ValidationError(_('Missing employee contract'))
+
+        payslip.structure_id = (
+            contract.employee_salary_structure_id or payslip.structure_id
+        )
+        if not payslip.structure_id:
+            raise ValidationError(_('Missing salary structure'))
+
+        worked_day_values = payslip.get_worked_day_lines(
+            payslip.employee_id, payslip.start_date, payslip.to_date, contract
+        )
+        payslip.employee_worked_days_ids = [
+            fields.Command.clear(),
+            *[fields.Command.create(values) for values in worked_day_values],
+        ]
+
+        payslip.commission_report_ids = [fields.Command.clear()]
+        input_values = payslip.get_input_line_ids(
+            payslip.employee_id, payslip.start_date, payslip.to_date
+        )
+        payslip.employee_payslip_input_ids.filtered(
+            lambda line: line.is_computed
+        ).unlink()
+        if input_values:
+            payslip.employee_payslip_input_ids = [
+                fields.Command.create({**values, 'is_computed': True})
+                for values in input_values
+            ]
+        return contract
+
     def action_compute_sheet(self):
         """Compute the salary details for the selected employee."""
         for payslip in self:
             payslip._onchange_employee_id()
-            if payslip.structure_id:
-                payslip.employee_payslip_line_ids.unlink()
-                contract_ids = payslip.contract_id.id or self.get_employee_contract(
-                    payslip.employee_id, payslip.start_date, payslip.to_date)
-                payslip.action_link_expenses()
-                self.gratuity_settlement_id = False
-                if self.gratuity_settlement_ids:
-                    self.gratuity_settlement_id = self.gratuity_settlement_ids[
-                        0]
-                payslip.action_link_commissions()
-                lines = [fields.Command.create(line) for line in
-                         self._get_payslip_lines(contract_ids, payslip)]
-                payslip.sudo().write(
-                    {'employee_payslip_line_ids': lines, 'state': 'waiting'})
-            else:
-                raise ValidationError(_('Missing salary structure'))
+            contract = payslip._prepare_payslip_computation()
+
+            payslip.employee_payslip_line_ids.unlink()
+            payslip.action_link_expenses()
+            payslip.gratuity_settlement_id = False
+            if payslip.gratuity_settlement_ids:
+                payslip.gratuity_settlement_id = payslip.gratuity_settlement_ids[0]
+            payslip.action_link_commissions()
+            lines = [fields.Command.create(line) for line in
+                     payslip._get_payslip_lines(contract.ids, payslip)]
+            payslip.sudo().write(
+                {'employee_payslip_line_ids': lines, 'state': 'waiting'})
 
     def get_date_from_schedule_pay(self):
         """ To get the end date from the scheduled pay of salary structure"""
@@ -688,7 +709,6 @@ class EmployeePayslip(models.Model):
                 'type_id': attachments.employee_payslip_other_input_id.id,
                 'code': attachments.employee_payslip_other_input_id.code,
                 'amount': sum(attachments.mapped('active_amount')),
-                'payslip_id': self.id,
                 'is_attachment': is_attachment
             })
         expense_sheets = self.env['hr.expense.sheet'].sudo().search([
@@ -709,7 +729,6 @@ class EmployeePayslip(models.Model):
                 'type_id': expense_input_type.id,
                 'code': expense_input_type.code,
                 'amount': total_expense_amount,
-                'payslip_id': self.id,
                 'is_attachment': False
             })
             # Store expense sheets for reference
@@ -737,7 +756,6 @@ class EmployeePayslip(models.Model):
                                 'type_id': commission_input_type.id,
                                 'code': commission_input_type.code,
                                 'amount': delta,
-                                'payslip_id': self.id,
                                 'is_attachment': False,
                         })
                     self.commission_report_ids = commission_reports
@@ -790,7 +808,6 @@ class EmployeePayslip(models.Model):
                                 'type_id': deduction_input_type.id,
                                 'code': deduction_input_type.code,
                                 'amount': deduction,
-                                'payslip_id': self.id,
                                 'is_attachment': False,
                                 'advance_salary_id': advance.id,
                             })
@@ -1296,20 +1313,17 @@ class EmployeePayslip(models.Model):
         result_dict = {}
         rules_dict = {}
         worked_days_dict = {}
-        inputs_dict = {}
+        inputs_dict = defaultdict(float)
         blacklist = []
         for worked_days_line in payslip.employee_worked_days_ids:
             worked_days_dict[worked_days_line.code] = worked_days_line
         for input_line in payslip.employee_payslip_input_ids:
             if input_line.code:
-
-                inputs_dict[input_line.code] = input_line.code
-        inputs_dict = {line.code: line.amount for line in
-                       self.employee_payslip_input_ids if line.code}
+                inputs_dict[input_line.code] += input_line.amount
 
         categories = BrowsableObject(payslip.employee_id.id, {}, self.env)
 
-        inputs = InputLine(payslip.employee_id.id, inputs_dict, self.env)
+        inputs = InputLine(payslip.employee_id.id, dict(inputs_dict), self.env)
 
         worked_days = WorkedDays(payslip.employee_id.id, worked_days_dict,
                                  self.env)
@@ -1425,14 +1439,9 @@ class EmployeePayslip(models.Model):
         structure = contract_id.employee_salary_structure_id
         if not structure:
             return res
-        employee_worked_days_line_ids = self.get_worked_day_lines(employee,
-                                                                  date_from,
-                                                                  date_to,
-                                                                  contract_id)
-        employee_input_line_ids = self.get_input_line_ids(employee, date_from, date_to)
         res['value'].update({'structure_id': structure.id,
-                             'employee_worked_days_ids': employee_worked_days_line_ids,
-                             'employee_payslip_input_ids': employee_input_line_ids})
+                             'employee_worked_days_ids': [],
+                             'employee_payslip_input_ids': []})
         return res
 
 
@@ -1608,3 +1617,4 @@ class EmployeePayslipInput(models.Model):
         help='Link to the commission report this input is for',
         ondelete='set null'
     )
+    is_computed = fields.Boolean(default=False, help='Whether or not this record is computed')

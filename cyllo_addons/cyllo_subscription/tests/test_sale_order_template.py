@@ -30,13 +30,18 @@ class TestSaleOrderTemplate(TestCylloSubscription):
     def test_action_order(self):
         _logger.info("Starts test_action_subscriptions")
         orders = self.env['sale.order'].search([('sale_order_template_id', '=', self.sale_order_template.id)])
-        self.assertEqual(self.sale_order5.action_order(), {
+        self.assertEqual(self.sale_order_template.action_order(), {
             'type': 'ir.actions.act_window',
             'name': _('Sale Order'),
             'res_model': 'sale.order',
             'view_mode': 'tree,form',
+            'views': [(self.env.ref('cyllo_subscription.view_sale_order_tree').id,
+                       'tree'),
+                      (self.env.ref('cyllo_subscription.view_sale_order_form_subscription').id,
+                       'form')],
             'target': 'current',
-            'domain': [('id', 'in', orders.ids)]
+            'domain': [('id', 'in', orders.ids)],
+            'context': {'default_sale_order_template_id': self.sale_order_template.id},
         },
         "Error in test_action_subscriptions")
         _logger.info("Ends test_action_subscriptions")

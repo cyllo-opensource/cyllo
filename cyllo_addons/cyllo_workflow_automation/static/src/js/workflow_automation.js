@@ -1,8 +1,8 @@
 /** @odoo-module */
-import {Many2XAutocomplete} from "@web/views/fields/relational_utils";
-import {registry} from '@web/core/registry';
-import {useService} from "@web/core/utils/hooks";
-import {Many2OneField} from "@web/views/fields/many2one/many2one_field";
+import { Many2XAutocomplete } from "@web/views/fields/relational_utils";
+import { registry } from '@web/core/registry';
+import { useService } from "@web/core/utils/hooks";
+import { Many2OneField } from "@web/views/fields/many2one/many2one_field";
 
 const {
     useState,
@@ -14,31 +14,31 @@ const {
     useEffect,
     onWillUnmount
 } = owl;
-import {useSaveContext} from './useSaveContext'
-import {ModelComponent} from "./workflow_nodes";
-import {Record} from "@web/model/record";
+import { useSaveContext } from './useSaveContext'
+import { ModelComponent } from "./workflow_nodes";
+import { Record } from "@web/model/record";
 import Context from "./context";
-import {variableFields} from "./fields.js";
-import {VariableNode} from "./components/variableNode/variableNode.js";
+import { variableFields } from "./fields.js";
+import { VariableNode } from "./components/variableNode/variableNode.js";
 import {
     Many2ManyTagsField
 } from "@web/views/fields/many2many_tags/many2many_tags_field";
-import {_t} from "@web/core/l10n/translation";
-import {jsonrpc} from "@web/core/network/rpc_service";
-import {ConfirmationPopup} from "@cyllo_web/js/popups/popups";
-import {PYTHON_KEYWORDS} from "./components/Assists/utils/utils";
-import {FoldOut} from "./automationComponents/FoldOut/FoldOut";
-import {VariableItem} from "./automationComponents/VariableItem/VariableItem";
+import { _t } from "@web/core/l10n/translation";
+import { jsonrpc } from "@web/core/network/rpc_service";
+import { ConfirmationPopup } from "@cyllo_web/js/popups/popups";
+import { PYTHON_KEYWORDS } from "./components/Assists/utils/utils";
+import { FoldOut } from "./automationComponents/FoldOut/FoldOut";
+import { VariableItem } from "./automationComponents/VariableItem/VariableItem";
 import {
     VariableDetails
 } from "./automationComponents/VariableDetails/VariableDetails";
-import {removeNodeIdFromVariables, settingInitialContext} from "./utils/utils"
-import {CustomTrigger} from "./components/customTriggers/customTriggers";
-import {WorkPager} from "./components/Assists/workPager/workPager";
-import {SaveLoading} from "./components/Assists/effect/saveLoading/saveLoading";
-import {TestResultPanel} from "./components/testResultPanel/testResultPanel";
-import {HistoryManager} from "./utils/historyManager";
-import {cloneState} from "./utils/stateClone";
+import { removeNodeIdFromVariables, settingInitialContext } from "./utils/utils"
+import { CustomTrigger } from "./components/customTriggers/customTriggers";
+import { WorkPager } from "./components/Assists/workPager/workPager";
+import { SaveLoading } from "./components/Assists/effect/saveLoading/saveLoading";
+import { TestResultPanel } from "./components/testResultPanel/testResultPanel";
+import { HistoryManager } from "./utils/historyManager";
+import { cloneState } from "./utils/stateClone";
 
 const BUTTON_CLASSES = [
     'btn-info', 'btn-primary', 'btn-warning', 'btn-secondary', 'btn-success', 'btn-danger'
@@ -129,8 +129,10 @@ function playErrorSound() {
 
 
 export class WorkFlowAuto extends Component {
+    _t = _t;
 
     setup() {
+        this._t = _t;
         this.orm = useService("orm");
         this.dialogService = useService("dialog");
         this.notification = useService("notification");
@@ -169,12 +171,12 @@ export class WorkFlowAuto extends Component {
             this.state.variables = [...(this.env.variables.context.variables || [])]
         });
 
-        this.env.bus.addEventListener("OPEN:TRIGGER:EDIT", ({detail}) => {
+        this.env.bus.addEventListener("OPEN:TRIGGER:EDIT", ({ detail }) => {
             this.state.editTriggerId = detail.functionId;
             this.state.customTrigger = true;
         });
 
-        this.env.bus.addEventListener("DELETE:NODE:BY:CLICK", ({detail}) => {
+        this.env.bus.addEventListener("DELETE:NODE:BY:CLICK", ({ detail }) => {
             const data = this.getCurrentFlowData();
             if (!Object.keys(data).length) {
                 return;
@@ -248,7 +250,7 @@ export class WorkFlowAuto extends Component {
         this.activeTestConnections = new Set();
         this.completedTestConnections = new Set();
         this.canvasPanFrame = null;
-        this.pendingCanvasPan = {x: 0, y: 0};
+        this.pendingCanvasPan = { x: 0, y: 0 };
         this.canvasFocusFrame = null;
         this.initialViewport = null;
         this.handleWindowClickForTestReset = this.onWindowClickForTestReset.bind(this);
@@ -287,15 +289,15 @@ export class WorkFlowAuto extends Component {
 
         useEffect((nodeId) => {
             this.state.block = true;
-//  if (nodeId) {
-//      if (this.currentNode.data.type === "action_to_do") this.state.block = false;
-//  }
+            //  if (nodeId) {
+            //      if (this.currentNode.data.type === "action_to_do") this.state.block = false;
+            //  }
         }, () => [this.state.selectedNodeID])
 
         useEffect(() => {
-            this.env.bus.trigger("TOGGLE_NAVBAR:HIDE", {show: false})
+            this.env.bus.trigger("TOGGLE_NAVBAR:HIDE", { show: false })
             return () => {
-                this.env.bus.trigger("TOGGLE_NAVBAR:HIDE", {show: true})
+                this.env.bus.trigger("TOGGLE_NAVBAR:HIDE", { show: true })
             }
         });
 
@@ -326,7 +328,7 @@ export class WorkFlowAuto extends Component {
                     this.state.triggerType = trigger_type || "";
                     this.state.isReusable = Boolean(is_reusable);
                     this.state.isGenericReusable = Boolean(is_reusable && reuse_scope === 'generic');
-                    this.env.variables.setContext({variables: [...this.state.variables]});
+                    this.env.variables.setContext({ variables: [...this.state.variables] });
                 }
             } else {
                 this.state.imports = [...GLOBAL_IMPORTS];
@@ -374,13 +376,14 @@ export class WorkFlowAuto extends Component {
                 }
             }
 
-            this.env.bus.trigger("onclickMenuBar", {isCollapse: true})
+            this.env.bus.trigger("onclickMenuBar", { isCollapse: true })
             window.addEventListener('keydown', this.handleKeyDown);
         });
 
         onWillUnmount(() => {
             window.removeEventListener('keydown', this.handleKeyDown);
             this.destroyNodeApps();
+            this.cleanupTouchDragAndDrop();
             window.removeEventListener('focus', this.refreshWhatsappModuleVisibility);
             window.removeEventListener('click', this.handleWindowClickForTestReset);
             if (this.drawBoard?.el) {
@@ -400,7 +403,7 @@ export class WorkFlowAuto extends Component {
         onMounted(async () => {
             window.addEventListener('focus', this.refreshWhatsappModuleVisibility);
             const globalVariables = await this.getGlobalVariables()
-            this.env.globalVariables.setContext({variables: [...this.env.globalVariables.context.variables, ...globalVariables]});
+            this.env.globalVariables.setContext({ variables: [...this.env.globalVariables.context.variables, ...globalVariables] });
             this.inputNameRef.el.focus();
             this.uiService.block();
             setTimeout(() => {
@@ -416,18 +419,19 @@ export class WorkFlowAuto extends Component {
             };
 
             const renderFunc = (obj, ref) => {
-                const {component, props, options} = obj;
-                this.state.nodeDetails.push({...obj, ref});
-                this.data = {...obj, ref};
+                const { component, props, options } = obj;
+                this.state.nodeDetails.push({ ...obj, ref });
+                this.data = { ...obj, ref };
             };
-            const owlC = {version: 3, h: preRender, render: renderFunc};
+            const owlC = { version: 3, h: preRender, render: renderFunc };
             this.editor = new Drawflow(this.drawBoard.el, owlC);
-            this.drawBoard.el.addEventListener('wheel', this.handleCanvasWheel, {passive: false});
+            this.drawBoard.el.addEventListener('wheel', this.handleCanvasWheel, { passive: false });
+            this.setupTouchDragAndDrop();
 
             this.editor.contextmenu = (e) => {
                 if (
                     this.editor.dispatch("contextmenu", e),
-                        e.preventDefault(),
+                    e.preventDefault(),
                     "fixed" === this.editor.editor_mode || "view" === this.editor.editor_mode
                 ) {
                     return false;
@@ -514,7 +518,7 @@ export class WorkFlowAuto extends Component {
                 }, 1000);
             });
             this.editor.on('connectionCreated', async (data) => {
-                const {input_class, input_id, output_class, output_id} = data;
+                const { input_class, input_id, output_class, output_id } = data;
                 const inputId = +input_id;
                 const outputId = +output_id;
 
@@ -531,7 +535,7 @@ export class WorkFlowAuto extends Component {
                 if (node && (node.data.name === 'Webhook' || node.data.name === 'Try Catch' || await this.shouldAutoOpenConfigModal(node))) {
                     const name = node.data.name;
                     const nodeId = node.data.nodeId;
-                    this.env.bus.trigger("OPEN:MODAL", {name, nodeId});
+                    this.env.bus.trigger("OPEN:MODAL", { name, nodeId });
                 }
             });
 
@@ -873,7 +877,7 @@ export class WorkFlowAuto extends Component {
             time_trigger_weekday: 'cronWeekday',
         }[field];
         if (stateKey) this.state[stateKey] = value;
-        await this.orm.write('work.auto', [this.id], {[field]: value});
+        await this.orm.write('work.auto', [this.id], { [field]: value });
     }
 
     /**
@@ -918,7 +922,7 @@ export class WorkFlowAuto extends Component {
     async setWatchedField(fieldId, fieldName) {
         this.state.watchedFieldId = fieldId || false;
         this.state.watchedFieldName = fieldName || "";
-        await this.orm.write('work.auto', [this.id], {field_id: fieldId || false});
+        await this.orm.write('work.auto', [this.id], { field_id: fieldId || false });
     }
 
     deleteNode(node) {
@@ -1009,8 +1013,8 @@ export class WorkFlowAuto extends Component {
         this.state.nodeDetails = [];
         this.editor.clearModuleSelected();
         this.orm.call('work.auto', 'clear_all_nodes', [this.id]);
-        this.env.variables.setContext({variables: []});
-        this.env.context.setContext({nodes: []});
+        this.env.variables.setContext({ variables: [] });
+        this.env.context.setContext({ nodes: [] });
         Object.assign(this.state, {
             variables: [], code: "", imports: [], model_blk: true,
             trigger_blk: false, other_blk: false, model: "", model_id: false,
@@ -1082,7 +1086,7 @@ export class WorkFlowAuto extends Component {
 
     contextUpdateConnection(data, creation) {
         // TODO: Handle Context
-        const {output_id, input_id, output_class} = data;
+        const { output_id, input_id, output_class } = data;
         const flowData = this.editor.drawflow.drawflow.Home.data;
         const nodes = Object.values(flowData)
         const inputNode = nodes.find(node => node.id == input_id)
@@ -1155,7 +1159,7 @@ export class WorkFlowAuto extends Component {
     }
 
     async onClickNewRule() {
-        const rule = await this.orm.create("work.auto", [{'name': 'Automation rule'}])
+        const rule = await this.orm.create("work.auto", [{ 'name': 'Automation rule' }])
         const action = {
             type: "ir.actions.client",
             tag: "automation_view",
@@ -1251,7 +1255,7 @@ export class WorkFlowAuto extends Component {
         if (flowData) {
             this.importData(flowData)
             this.state.nodeDetails.forEach(node => {
-                const {component, props, ref} = node;
+                const { component, props, ref } = node;
                 if (!ref || !ref.isConnected) {
                     return;
                 }
@@ -1410,7 +1414,7 @@ export class WorkFlowAuto extends Component {
         const visibleCenterY = paddingY + availableHeight / 2;
         const targetX = visibleCenterX - centerX * fittedZoom;
         const targetY = visibleCenterY - centerY * fittedZoom;
-        return {targetX, targetY, targetZoom: fittedZoom};
+        return { targetX, targetY, targetZoom: fittedZoom };
     }
 
     animateCanvasFocus(targetX, targetY, targetZoom, duration = 320) {
@@ -1488,12 +1492,12 @@ export class WorkFlowAuto extends Component {
     flushCanvasPan() {
         this.canvasPanFrame = null;
         if (!this.editor) {
-            this.pendingCanvasPan = {x: 0, y: 0};
+            this.pendingCanvasPan = { x: 0, y: 0 };
             return;
         }
         this.editor.canvas_x -= this.pendingCanvasPan.x;
         this.editor.canvas_y -= this.pendingCanvasPan.y;
-        this.pendingCanvasPan = {x: 0, y: 0};
+        this.pendingCanvasPan = { x: 0, y: 0 };
         this.applyCanvasTransform();
     }
 
@@ -1521,7 +1525,7 @@ export class WorkFlowAuto extends Component {
                 // No longer needed to set block states here as they are now reactive getters
             }
         } else {
-            this.editorState.value = await this.orm.searchRead('work.auto', [], [], {limit: 1})
+            this.editorState.value = await this.orm.searchRead('work.auto', [], [], { limit: 1 })
         }
     }
 
@@ -1618,8 +1622,8 @@ export class WorkFlowAuto extends Component {
 
     async resetStatesWhenClear() {
         this.orm.call('work.auto', 'clear_all_nodes', [this.id]);
-        this.env.variables.setContext({variables: []});
-        this.env.context.setContext({nodes: []});
+        this.env.variables.setContext({ variables: [] });
+        this.env.context.setContext({ nodes: [] });
         this.destroyNodeApps();
         this.state.nodeDetails = [];
         this.editor.clearModuleSelected();
@@ -1642,12 +1646,12 @@ export class WorkFlowAuto extends Component {
     }
 
     extractBackendInfo() {
-        const {data: mainData} = this.editor.drawflow.drawflow.Home;
-        const model_data = Object.values(mainData).find(({data}) => data?.type === "model");
-        const trigger_nodes = Object.values(mainData).filter(({data}) => data?.type === "action");
+        const { data: mainData } = this.editor.drawflow.drawflow.Home;
+        const model_data = Object.values(mainData).find(({ data }) => data?.type === "model");
+        const trigger_nodes = Object.values(mainData).filter(({ data }) => data?.type === "action");
         const triggerFunctionIds = [];
         const seenTriggerTypes = new Set();
-        trigger_nodes.forEach(({data}) => {
+        trigger_nodes.forEach(({ data }) => {
             const modelInfo = data?.model;
             const triggerType = data?.trigger_type;
             if (triggerType && seenTriggerTypes.has(triggerType)) {
@@ -1753,13 +1757,13 @@ export class WorkFlowAuto extends Component {
         }
         this.isRestoring = true;
         try {
-            const {drawflow, variables, context, imports} = snapshot;
+            const { drawflow, variables, context, imports } = snapshot;
             if (this.editorState.value[0]) {
                 this.editorState.value[0].flow_data = drawflow;
             }
 
             this.state.variables = variables;
-            this.env.variables.setContext({variables: [...variables]});
+            this.env.variables.setContext({ variables: [...variables] });
 
             this.env.context.setContext(context);
 
@@ -1806,7 +1810,7 @@ export class WorkFlowAuto extends Component {
     }
 
     async onSave() {
-        const {isValid, error, nodeIds} = this.validateFlow();
+        const { isValid, error, nodeIds } = this.validateFlow();
         const nameValidation = this.validateName();
         if (!isValid || !nameValidation.isValid) {
             this.handleValidationErrors(isValid, nameValidation, nodeIds, error);
@@ -1831,7 +1835,7 @@ export class WorkFlowAuto extends Component {
         if (this.state.testRunning) {
             return;
         }
-        const {isValid, error, nodeIds} = this.validateFlow();
+        const { isValid, error, nodeIds } = this.validateFlow();
         const nameValidation = this.validateName();
         if (!isValid || !nameValidation.isValid) {
             const errorMessage = [nameValidation.isValid ? "" : nameValidation.error, error].filter(Boolean).join(", ");
@@ -2017,7 +2021,7 @@ export class WorkFlowAuto extends Component {
 
     handleValidationErrors(isFlowValid, nameValidation, nodeIds, err) {
         if (!isFlowValid && nodeIds) {
-            this.env.bus.trigger("FLOW:VALIDATION", {nodeIds});
+            this.env.bus.trigger("FLOW:VALIDATION", { nodeIds });
         }
         if (!nameValidation.isValid) {
             this.showNameError();
@@ -2064,7 +2068,7 @@ export class WorkFlowAuto extends Component {
             currentRecordVariable.modelName = undefined;
         }
         if (this.id) {
-            await this.orm.write('work.auto', [this.id], {model_id: false});
+            await this.orm.write('work.auto', [this.id], { model_id: false });
         }
     }
 
@@ -2264,7 +2268,7 @@ export class WorkFlowAuto extends Component {
         window.removeEventListener('click', this.handleWindowClickForTestReset);
         setTimeout(() => {
             if (owl.status(this) !== 'destroyed' && this.state.testResult) {
-                window.addEventListener('click', this.handleWindowClickForTestReset, {once: true});
+                window.addEventListener('click', this.handleWindowClickForTestReset, { once: true });
             }
         }, 0);
         this.testResetTimer = setTimeout(() => {
@@ -2431,7 +2435,7 @@ export class WorkFlowAuto extends Component {
             };
         }
 
-        return {isValid: true, nodeIds: [], error: ""};
+        return { isValid: true, nodeIds: [], error: "" };
     }
 
     validateFlow() {
@@ -2444,15 +2448,15 @@ export class WorkFlowAuto extends Component {
             if (this.state.isGenericReusable) {
                 // Allow saving a generic automation even with an empty canvas
                 // (user may save before adding nodes)
-                return {isValid: true, error: ""};
+                return { isValid: true, error: "" };
             }
-            return {isValid: false, error: "Please create a workflow"};
+            return { isValid: false, error: "Please create a workflow" };
         }
 
         const data = this.getCurrentFlowData();
         if (!Object.keys(data).length) {
             console.error("Flow data is missing in editorValue:", this.editorValue);
-            return {isValid: false, error: "Flow data not found"};
+            return { isValid: false, error: "Flow data not found" };
         }
 
         for (const node of nodes) {
@@ -2483,7 +2487,7 @@ export class WorkFlowAuto extends Component {
                     : `${errors.slice(0, -1).join(", ")} and ${errors[errors.length - 1]
                     } are not configured`;
 
-            return {isValid: false, nodeIds, error: errorMessage};
+            return { isValid: false, nodeIds, error: errorMessage };
         }
 
         const connectivityValidation = this.getFlowConnectivityIssues(data);
@@ -2503,7 +2507,7 @@ export class WorkFlowAuto extends Component {
             };
         }
 
-        return {isValid: true, error: ""};
+        return { isValid: true, error: "" };
     }
 
     get Image() {
@@ -2535,7 +2539,7 @@ export class WorkFlowAuto extends Component {
     }
 
     updateImportStatements(statement) {
-        const {parent, child, nodeId} = statement;
+        const { parent, child, nodeId } = statement;
         const statementObj = this.imports.find(item => item.importStatement === parent);
         if (statementObj) {
             const childObject = statementObj.childStatement.find(item => item.nodeId === nodeId)
@@ -2551,7 +2555,7 @@ export class WorkFlowAuto extends Component {
         } else {
             this.state.imports = [...this.imports, {
                 importStatement: parent,
-                childStatement: [{statement: child, nodeId: nodeId}]
+                childStatement: [{ statement: child, nodeId: nodeId }]
             }]
         }
     }
@@ -2845,8 +2849,15 @@ export class WorkFlowAuto extends Component {
                 }
 
                 if (searchVarName && nextNodes.length > 0) {
-                    lines.push(`${indentationLevel}for current_record in ${searchVarName}:`);
-                    nextNodes.forEach(next => traverse(next, indentationLevel + '    ', parentArray, guarded));
+                    // Prevent double-looping: if the user explicitly added a Loop node next,
+                    // let them handle the iteration manually.
+                    const isNextNodeLoop = nextNodes.length === 1 && nodeNameMap[nextNodes[0].nodeId] === 'Loop';
+                    if (!isNextNodeLoop) {
+                        lines.push(`${indentationLevel}for current_record in ${searchVarName}:`);
+                        nextNodes.forEach(next => traverse(next, indentationLevel + '    ', parentArray, guarded));
+                    } else {
+                        nextNodes.forEach(next => traverse(next, indentationLevel, parentArray, guarded));
+                    }
                 } else {
                     nextNodes.forEach(next => traverse(next, indentationLevel, parentArray, guarded));
                 }
@@ -2876,19 +2887,209 @@ export class WorkFlowAuto extends Component {
         const flow_data = this.editor.export();
         this.editorState.value[0].flow_data = flow_data
         this.resetTestVisuals();
-        await this.write({flow_data});
+        await this.write({ flow_data });
     }
 
     dragStart(event, type) {
-        if (event.type === "touchstart") {
-            const mobile_item_selec = event.target.closest(".drag-drawflow").getAttribute('data-node');
-        } else {
-            event.dataTransfer.setData("record", this.state.model_id);
-            const target = event.currentTarget || event.target;
-            event.dataTransfer.setData("action", target.getAttribute('data-action'));
-            event.dataTransfer.setData("node", target.getAttribute('data-node'));
-            event.dataTransfer.setData("type", target.getAttribute('data-type'));
-            event.dataTransfer.setData("trigger_type", target.getAttribute('data-trigger_type'));
+        event.dataTransfer.setData("record", this.state.model_id);
+        const target = event.currentTarget || event.target;
+        event.dataTransfer.setData("action", target.getAttribute('data-action'));
+        event.dataTransfer.setData("node", target.getAttribute('data-node'));
+        event.dataTransfer.setData("type", target.getAttribute('data-type'));
+        event.dataTransfer.setData("trigger_type", target.getAttribute('data-trigger_type'));
+    }
+
+    setupTouchDragAndDrop() {
+        this.cleanupTouchDragAndDrop();
+
+        this.handleTouchStart = (ev) => {
+            const btn = ev.target.closest('.cy-w-tab-content .collapse_btn, #accordion .collapse_btn');
+            if (!btn || btn.id === 'cy_w_cr_trigger') return;
+            if (btn.classList.contains('cy_w_disabled') || btn.closest('.cy_w_disabled')) return;
+            if (!ev.touches || ev.touches.length !== 1) return;
+
+            const touch = ev.touches[0];
+            const nodeName = btn.getAttribute('data-node');
+            if (!nodeName) return;
+
+            const actionId = btn.getAttribute('data-action');
+            const type = btn.getAttribute('data-type');
+            const triggerType = btn.getAttribute('data-trigger_type');
+
+            if (type === 'trigger') {
+                const action = this.triggerActions?.find(a => String(a.id) === String(actionId) || a.name === nodeName);
+                if (action && this.isTriggerUsed(action)) {
+                    this.showDuplicateTriggerMessage(action);
+                    return;
+                }
+            }
+            if (nodeName === 'Button Click' && this.state.isGenericReusable) {
+                return;
+            }
+
+            const rect = btn.getBoundingClientRect();
+            const grabOffsetX = touch.clientX - rect.left;
+            const grabOffsetY = touch.clientY - rect.top;
+
+            this._touchDrag = {
+                btn,
+                nodeName,
+                actionId,
+                type,
+                triggerType,
+                startX: touch.clientX,
+                startY: touch.clientY,
+                grabOffsetX,
+                grabOffsetY,
+                lastX: touch.clientX,
+                lastY: touch.clientY,
+                isDragging: false,
+                ghostEl: null,
+            };
+        };
+
+        this.handleTouchMove = (ev) => {
+            if (!this._touchDrag) return;
+            const touch = ev.touches?.[0];
+            if (!touch) return;
+            this._touchDrag.lastX = touch.clientX;
+            this._touchDrag.lastY = touch.clientY;
+            const dx = touch.clientX - this._touchDrag.startX;
+            const dy = touch.clientY - this._touchDrag.startY;
+
+            if (!this._touchDrag.isDragging) {
+                // Dragging horizontally towards canvas or moving > 12px with horizontal intent
+                if (Math.abs(dx) > 10 || Math.hypot(dx, dy) > 16) {
+                    if (Math.abs(dx) >= Math.abs(dy) || touch.clientX > this._touchDrag.startX + 10) {
+                        this._touchDrag.isDragging = true;
+                        this.createTouchGhost(this._touchDrag.btn, touch.clientX, touch.clientY);
+                    }
+                }
+            }
+
+            if (this._touchDrag.isDragging) {
+                if (ev.cancelable) {
+                    ev.preventDefault();
+                }
+                this.updateTouchGhost(touch.clientX, touch.clientY);
+            }
+        };
+
+        this.handleTouchEnd = async (ev) => {
+            if (!this._touchDrag) return;
+            const drag = this._touchDrag;
+            this._touchDrag = null;
+
+            if (drag.ghostEl) {
+                drag.ghostEl.remove();
+            }
+
+            const touch = ev.changedTouches?.[0];
+            const dropX = touch ? touch.clientX : drag.lastX;
+            const dropY = touch ? touch.clientY : drag.lastY;
+
+            if (drag.isDragging) {
+                const canvas = this.drawBoard?.el;
+                if (canvas) {
+                    const rect = canvas.getBoundingClientRect();
+                    if (dropX >= rect.left && dropX <= rect.right && dropY >= rect.top && dropY <= rect.bottom) {
+                        await this.handleNodeDrop(
+                            drag.nodeName,
+                            dropX,
+                            dropY,
+                            drag.actionId,
+                            drag.type,
+                            drag.triggerType
+                        );
+                    }
+                }
+            } else {
+                // Tap-to-add for touch devices: adds to visible center of canvas
+                const dx = dropX - drag.startX;
+                const dy = dropY - drag.startY;
+                if (Math.hypot(dx, dy) < 8) {
+                    const canvas = this.drawBoard?.el;
+                    if (canvas) {
+                        const rect = canvas.getBoundingClientRect();
+                        if (rect.width > 0 && rect.height > 0) {
+                            const jitter = (Math.random() - 0.5) * 50;
+                            const centerX = rect.left + rect.width / 2 + jitter;
+                            const centerY = rect.top + rect.height / 2 + jitter;
+                            await this.handleNodeDrop(
+                                drag.nodeName,
+                                centerX,
+                                centerY,
+                                drag.actionId,
+                                drag.type,
+                                drag.triggerType
+                            );
+                        }
+                    }
+                }
+            }
+        };
+
+        this.handleTouchCancel = () => {
+            if (this._touchDrag?.ghostEl) {
+                this._touchDrag.ghostEl.remove();
+            }
+            this._touchDrag = null;
+        };
+
+        window.addEventListener('touchstart', this.handleTouchStart, { passive: true });
+        window.addEventListener('touchmove', this.handleTouchMove, { passive: false });
+        window.addEventListener('touchend', this.handleTouchEnd, { passive: false });
+        window.addEventListener('touchcancel', this.handleTouchCancel, { passive: false });
+    }
+
+    cleanupTouchDragAndDrop() {
+        if (this._touchDrag?.ghostEl) {
+            this._touchDrag.ghostEl.remove();
+        }
+        this._touchDrag = null;
+        if (this.handleTouchStart) {
+            window.removeEventListener('touchstart', this.handleTouchStart);
+            window.removeEventListener('touchmove', this.handleTouchMove);
+            window.removeEventListener('touchend', this.handleTouchEnd);
+            window.removeEventListener('touchcancel', this.handleTouchCancel);
+        }
+    }
+
+    createTouchGhost(btn, x, y) {
+        const ghost = btn.cloneNode(true);
+        ghost.id = 'cy-touch-drag-ghost';
+        ghost.classList.add('cy-touch-drag-ghost');
+        const rect = btn.getBoundingClientRect();
+        const grabOffsetX = this._touchDrag?.grabOffsetX ?? (rect.width / 2);
+        const grabOffsetY = this._touchDrag?.grabOffsetY ?? (rect.height / 2);
+
+        ghost.style.position = 'fixed';
+        ghost.style.left = `${x - grabOffsetX}px`;
+        ghost.style.top = `${y - grabOffsetY}px`;
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${rect.height}px`;
+        ghost.style.boxSizing = 'border-box';
+        ghost.style.margin = '0';
+        ghost.style.padding = '12px 10px';
+        ghost.style.border = '2px solid #9ea70075';
+        ghost.style.borderRadius = '8px';
+        ghost.style.backgroundColor = 'rgba(255, 255, 255, 0.85)';
+        ghost.style.opacity = '0.6';
+        ghost.style.boxShadow = 'none';
+        ghost.style.transform = 'none';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.zIndex = '999999';
+        ghost.style.transition = 'none';
+        document.body.appendChild(ghost);
+        this._touchDrag.ghostEl = ghost;
+    }
+
+    updateTouchGhost(x, y) {
+        if (this._touchDrag?.ghostEl) {
+            const grabOffsetX = this._touchDrag.grabOffsetX || 0;
+            const grabOffsetY = this._touchDrag.grabOffsetY || 0;
+            this._touchDrag.ghostEl.style.left = `${x - grabOffsetX}px`;
+            this._touchDrag.ghostEl.style.top = `${y - grabOffsetY}px`;
         }
     }
 
@@ -2939,7 +3140,7 @@ export class WorkFlowAuto extends Component {
     }
 
     mountComponent(component, ref, props) {
-        const app = new App(component, {props, env: this.env});
+        const app = new App(component, { props, env: this.env });
         this.nodeApps.set(app, ref);
         app.mount(ref).catch((error) => {
             // The app was discarded (canvas re-imported / view left) while its
@@ -3120,7 +3321,7 @@ export class WorkFlowAuto extends Component {
             this.dialogService.add(VariableNode, {
                 name: "Make Variable",
                 fields: variableFields,
-                variable: {scopeId: this.currentNode.data.nodeId},
+                variable: { scopeId: this.currentNode.data.nodeId },
                 display_name: "Here you can create new variables. Name for this Variable that's unique within this automation.",
                 variables: this.globalWithAccessibleVariables,
                 identifiers: this.automationIdentifiers,
@@ -3183,7 +3384,7 @@ export class WorkFlowAuto extends Component {
                 const currentVariableContext = this.env.variables.context;
                 const variables = currentVariableContext.variables;
                 const editedVariable = variables.find(item => item.id === variable.id);
-                Object.assign(editedVariable, {...fieldState, code})
+                Object.assign(editedVariable, { ...fieldState, code })
                 this.setVariableState(variables);
                 this.saveHistory();
             }
@@ -3204,7 +3405,7 @@ export class WorkFlowAuto extends Component {
         } else {
             const variables = this.state.variables.filter(item => item.id !== variable.id);
             this.setVariableState(variables)
-            this.env.variables.setContext({variables: [...variables]})
+            this.env.variables.setContext({ variables: [...variables] })
             this.saveHistory();
         }
     }
@@ -3224,18 +3425,18 @@ export class WorkFlowAuto extends Component {
     removeVariables(nodeID) {
         const variables = this.state.variables.filter(item => item.scopeId !== nodeID);
         this.setVariableState(variables);
-        this.env.variables.setContext({variables: [...variables]})
+        this.env.variables.setContext({ variables: [...variables] })
     }
 
     getSerializableVariables() {
         const variables = this.state.variables || [];
-        return variables.map(variable => ({...variable}));
+        return variables.map(variable => ({ ...variable }));
     }
 
     getSerializableImports() {
         return this.imports.map(statement => ({
             importStatement: statement.importStatement,
-            childStatement: (statement.childStatement || []).map(child => ({...child})),
+            childStatement: (statement.childStatement || []).map(child => ({ ...child })),
         }));
     }
 
@@ -3268,7 +3469,7 @@ export class WorkFlowAuto extends Component {
             updateImports: this.updateImportStatements.bind(this),
             work_auto_id: this.id,
         };
-        this.env.bus.trigger("UPDT-PRIMARY", {model_id: this.state.model_id})
+        this.env.bus.trigger("UPDT-PRIMARY", { model_id: this.state.model_id })
         let specificProps = {};
         let label = name;
         let left = 1;
@@ -3335,19 +3536,40 @@ export class WorkFlowAuto extends Component {
         // Stamping every action_to_do with the last-dragged global triggerType
         // caused all branches to share the same guard (e.g. always 'field_change')
         // regardless of which trigger they were actually connected under.
-        const newProps = {...commonProps, ...specificProps};
+        const newProps = { ...commonProps, ...specificProps };
         const uniqueIdentifier = name + '__' + nodeId
 
         // Register node
         this.editor.registerNode(uniqueIdentifier, ModelComponent, newProps, {});
 
         // Add node to editor
-        await this.editor.addNode(name, left, right, pos_x, pos_y, label, {...newProps}, uniqueIdentifier, 3);
+        await this.editor.addNode(name, left, right, pos_x, pos_y, label, { ...newProps }, uniqueIdentifier, 3);
 
         // Update component
-        let {component, ref, props} = this.data
-        props = {...props, ...newProps};
+        let { component, ref, props } = this.data
+        props = { ...props, ...newProps };
         this.mountComponent(component, ref, props);
+    }
+
+    async handleNodeDrop(nodeName, clientX, clientY, action = null, type = null, trigger_type = null) {
+        if (!nodeName || nodeName === 'null') return;
+        if (this.state.canvasBusy) return;
+
+        if (type === 'trigger') {
+            this.state.trigger = nodeName;
+            this.state.triggerType = trigger_type;
+        }
+        const triggerBlocksEl = this.mainBlk.el?.querySelector("#trigger_blocks");
+        if (triggerBlocksEl) {
+            triggerBlocksEl.classList.remove('show');
+        }
+        const triggerHeader = this.mainBlk.el?.querySelector('.trigger.w_card-header');
+        if (triggerHeader) {
+            triggerHeader.classList.add('collapsed');
+        }
+        const selectedValue = this.state.model;
+        const record = this.state.model_id;
+        await this.addNodeToDrawFlow(nodeName, clientX, clientY, selectedValue, record, action, type, trigger_type);
     }
 
     drop(ev) {
@@ -3355,32 +3577,13 @@ export class WorkFlowAuto extends Component {
             ev.preventDefault();
             return;
         }
-        if (ev.type === "touchend") {
-            var parentdrawflow = document.elementFromPoint(mobile_last_move.touches[0].clientX, mobile_last_move.touches[0].clientY).closest("#drawflow");
-            if (parentdrawflow != null) {
-                this.addNodeToDrawFlow(mobile_item_selec, mobile_last_move.touches[0].clientX, mobile_last_move.touches[0].clientY);
-            }
-            let mobile_item_selec = '';
-        } else {
-            ev.preventDefault();
-            let data = ev.dataTransfer.getData("node");
-            let record = ev.dataTransfer.getData("record");
-            let action = ev.dataTransfer.getData("action");
-            const type = ev.dataTransfer.getData("type");
-            const trigger_type = ev.dataTransfer.getData("trigger_type");
-            if (data && data !== 'null') {
-                if (type === 'trigger') {
-                    this.state.trigger = data;
-                    this.state.triggerType = trigger_type;
-                }
-                this.mainBlk.el.querySelector("#trigger_blocks").classList.remove('show')
-                const triggerHeader = this.mainBlk.el.querySelector('.trigger.w_card-header');
-                if (triggerHeader) {
-                    triggerHeader.classList.add('collapsed');
-                }
-                const selectedValue = this.state.model;
-                this.addNodeToDrawFlow(data, ev.clientX, ev.clientY, selectedValue, record, action, type, trigger_type);
-            }
+        ev.preventDefault();
+        const data = ev.dataTransfer?.getData("node");
+        const action = ev.dataTransfer?.getData("action");
+        const type = ev.dataTransfer?.getData("type");
+        const trigger_type = ev.dataTransfer?.getData("trigger_type");
+        if (data && data !== 'null') {
+            this.handleNodeDrop(data, ev.clientX, ev.clientY, action, type, trigger_type);
         }
     }
 
@@ -3420,7 +3623,7 @@ export class WorkFlowAuto extends Component {
     }
 
     updatePrimaryModel(model_id) {
-        this.orm.write("work.auto", [this.id], {model_id});
+        this.orm.write("work.auto", [this.id], { model_id });
     }
 
     settingModelState(model_id) {
@@ -3523,7 +3726,7 @@ export class WorkFlowAuto extends Component {
             target: "main",
             name: "Workflow Automation",
             // domain,
-            context: {delete_node_id: this.shouldDeleteCurrentEmptyRecord() ? this.getCurrentRecordIds()[0] : false}
+            context: { delete_node_id: this.shouldDeleteCurrentEmptyRecord() ? this.getCurrentRecordIds()[0] : false }
         }
         const message = _t("If you go back, This record will be deleted");
         this.deleteEmptyRecord(action, message)

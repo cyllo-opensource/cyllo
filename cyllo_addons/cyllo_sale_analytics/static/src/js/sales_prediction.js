@@ -18,6 +18,7 @@ export class SalesPredictionDashboard extends Component {
             endDate: '',
             startDateInvalid: false,   // red highlight when Start Date missing/invalid
             endDateInvalid: false,     // red highlight when End Date missing/invalid
+            datasetError: '',          // inline message when no data matches the selection
             downloading: false,        // XLSX download in progress (blocks the UI)
             aggregate: 'M',
             mode: 'algorithm',
@@ -623,6 +624,8 @@ export class SalesPredictionDashboard extends Component {
     }
 
     async submitWizard() {
+        // Clear any previous "no data" message before running again.
+        this.state.datasetError = '';
         // Missing dates: highlight the empty field(s) in red and block save,
         // instead of showing a browser alert.
         this.state.startDateInvalid = !this.state.startDate;
@@ -725,7 +728,7 @@ export class SalesPredictionDashboard extends Component {
                 }
             } else {
                 this.state.status = 'wizard';
-                alert("No data found for the selected criteria.");
+                this.state.datasetError = "No records match the selected criteria. Adjust the date range or selected fields and try again.";
             }
         } catch (e) {
             console.error(e);

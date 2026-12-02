@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="cyllo_my_day_view_tree" model="ir.ui.view">
+        <field name="name">project.task.my.day.tree</field>
+        <field name="model">project.task</field>
+        <field name="priority">900</field>
+        <field name="arch" type="xml">
+            <tree string="My Day" js_class="cyllo_my_day_list" edit="0" delete="0"
+                  decoration-danger="my_day_is_overdue" default_order="my_day_is_overdue desc, priority desc, date_deadline asc">
+                <field name="my_day_is_overdue" column_invisible="1"/>
+                <field name="my_day_stage" column_invisible="1"/>
+                <field name="my_day_timer_start" column_invisible="1"/>
+                <field name="priority" widget="badge" width="70px"
+                       decoration-danger="priority == '1'" decoration-muted="priority == '0'"/>
+                <field name="name"/>
+                <field name="my_day_type" widget="badge"
+                       decoration-info="my_day_type == 'task'"
+                       decoration-warning="my_day_type == 'activity'"
+                       decoration-success="my_day_type == 'event'"/>
+                <field name="my_day_activity_type" optional="show"/>
+                <field name="my_day_related_document" optional="show"/>
+                <field name="date_deadline" string="Deadline"/>
+                <field name="my_day_time_spent" string="Timer" widget="my_day_timer"/>
+                <button name="action_my_day_open_source" type="object" icon="fa-external-link" title="Open"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_view_kanban" model="ir.ui.view">
+        <field name="name">project.task.my.day.kanban</field>
+        <field name="model">project.task</field>
+        <field name="priority">900</field>
+        <field name="arch" type="xml">
+            <kanban js_class="cyllo_my_day_kanban" delete="0"
+                    default_group_by="my_day_stage_id" group_create="1" group_delete="1" group_edit="1"
+                    quick_create_view="cyllo_project_todo.cyllo_my_day_view_quick_create"
+                    records_draggable="1" default_order="my_day_is_overdue desc, priority desc, date_deadline asc" class="o_kanban_small_column">
+                <field name="my_day_is_overdue"/>
+                <field name="my_day_type"/>
+                <field name="my_day_stage"/>
+                <field name="my_day_stage_id"/>
+                <field name="my_day_timer_start"/>
+                <field name="my_day_time_spent"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click">
+                            <div class="mb-1">
+                                <field name="my_day_type" widget="badge"
+                                       decoration-info="my_day_type == 'task'"
+                                       decoration-warning="my_day_type == 'activity'"
+                                       decoration-success="my_day_type == 'event'"/>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-start">
+                                <strong class="o_kanban_record_title">
+                                    <field name="name"/>
+                                </strong>
+                                <field name="priority" widget="badge" readonly="1"
+                                       decoration-danger="priority == '1'" decoration-muted="priority == '0'"/>
+                            </div>
+                            <div class="text-muted" t-if="record.my_day_related_document.raw_value or record.my_day_activity_type.raw_value">
+                                <field name="my_day_activity_type"/>
+                                <span t-if="record.my_day_related_document.raw_value and record.my_day_activity_type.raw_value"> · </span>
+                                <field name="my_day_related_document"/>
+                            </div>
+                            <div t-attf-class="mt-2 #{record.my_day_is_overdue.raw_value ? 'text-danger fw-bold' : ''}">
+                                <i class="fa fa-clock-o me-1" title="Deadline" role="img" aria-label="Deadline"/>
+                                <field name="date_deadline"/>
+                                <span t-if="record.my_day_is_overdue.raw_value" class="badge text-bg-danger ms-2">Overdue</span>
+                            </div>
+                            <div class="mt-1" t-if="record.my_day_time_spent.raw_value or record.my_day_timer_start.raw_value">
+                                <field name="my_day_time_spent" widget="my_day_timer"/>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_view_form" model="ir.ui.view">
+        <field name="name">project.task.my.day.form</field>
+        <field name="model">project.task</field>
+        <field name="priority">900</field>
+        <field name="arch" type="xml">
+            <form string="My Day" delete="0">
+                <sheet>
+                    <group>
+                        <field name="name" required="1"/>
+                        <field name="priority" widget="priority"/>
+                        <field name="date_deadline" string="Deadline"/>
+                        <field name="my_day_stage" invisible="1"/>
+                        <field name="my_day_timer_start" invisible="1"/>
+                        <field name="my_day_time_spent" widget="my_day_timer"
+                               invisible="not my_day_time_spent and not my_day_timer_start"/>
+                    </group>
+                    <group string="Description">
+                        <field name="description" nolabel="1" colspan="2"
+                               placeholder="Add a description..."/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_view_quick_create" model="ir.ui.view">
+        <field name="name">project.task.my.day.quick.create</field>
+        <field name="model">project.task</field>
+        <field name="priority">900</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="name" required="1" placeholder="Title"/>
+                    <field name="priority" widget="priority"/>
+                    <field name="date_deadline" string="Deadline"/>
+                </group>
+            </form>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_view_search" model="ir.ui.view">
+        <field name="name">project.task.my.day.search</field>
+        <field name="model">project.task</field>
+        <field name="priority">900</field>
+        <field name="arch" type="xml">
+            <search string="My Day">
+                <field name="name"/>
+                <filter name="tasks" string="Tasks" domain="[('my_day_type', '=', 'task')]"/>
+                <filter name="activities" string="Activities" domain="[('my_day_type', '=', 'activity')]"/>
+                <filter name="events" string="Meetings" domain="[('my_day_type', '=', 'event')]"/>
+                <separator/>
+                <filter name="overdue" string="Overdue" domain="[('my_day_is_overdue', '=', True)]"/>
+                <separator/>
+                <filter name="upcoming_days" string="Due Soon" domain="[('my_day_in_upcoming_days', '=', True)]"/>
+                <group expand="0">
+                    <filter name="group_source" string="Type" context="{'group_by': 'my_day_type'}"/>
+                    <filter name="group_stage" string="Stage" context="{'group_by': 'my_day_stage_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_stage_view_form" model="ir.ui.view">
+        <field name="name">my.day.stage.form</field>
+        <field name="model">my.day.stage</field>
+        <field name="arch" type="xml">
+            <form string="Stage">
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="stage_type"/>
+                        <field name="fold"/>
+                        <field name="user_id" invisible="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_window_action" model="ir.actions.act_window">
+        <field name="name">My Day</field>
+        <field name="res_model">project.task</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="search_view_id" ref="cyllo_my_day_view_search"/>
+        <field name="context">{'cyllo_my_day': True, 'search_default_upcoming_days': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing due today</p>
+            <p>Tasks, activities and meetings for today, anything overdue and everything coming up show up here.</p>
+        </field>
+    </record>
+
+    <record id="cyllo_my_day_window_action_kanban" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">kanban</field>
+        <field name="view_id" ref="cyllo_my_day_view_kanban"/>
+        <field name="act_window_id" ref="cyllo_my_day_window_action"/>
+    </record>
+
+    <record id="cyllo_my_day_window_action_tree" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="cyllo_my_day_view_tree"/>
+        <field name="act_window_id" ref="cyllo_my_day_window_action"/>
+    </record>
+
+    <record id="cyllo_my_day_window_action_form" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="cyllo_my_day_view_form"/>
+        <field name="act_window_id" ref="cyllo_my_day_window_action"/>
+    </record>
+
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+    <field name="name">res.config.settings.view.form.inherit.cyllo.project.todo</field>
+    <field name="model">res.config.settings</field>
+    <field name="priority" eval="20"/>
+    <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+    <field name="arch" type="xml">
+        <xpath expr="//form" position="inside">
+            <app string="Todo" data-string="Todo" name="cyllo_project_todo"
+                 logo="cyllo_base/static/src/icons/todo.svg"
+                 groups="base.group_system">
+                <block title="My Day" name="my_day_setting_container">
+                    <setting id="my_day_hide_completed"
+                             field="my_day_hide_completed"
+                             string="Hide Completed After"
+                             help="Completed and cancelled items stay in My Day for this long, then are removed from the view. Set it to 0 to remove them from the view immediately.">
+                        <field name="my_day_hide_completed"/>
+                        <div class="content-group" invisible="not my_day_hide_completed">
+                            <div class="mt8">
+                                <field name="my_day_completed_hours" class="oe_inline"/>
+                                <field name="my_day_completed_unit" class="oe_inline ms-2"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="my_day_filter_upcoming"
+                             field="my_day_filter_upcoming"
+                             string="Upcoming Days Filter"
+                             help="Only show Upcoming items due within this many days from today.">
+                        <field name="my_day_filter_upcoming"/>
+                        <div class="content-group" invisible="not my_day_filter_upcoming">
+                            <div class="mt8">
+                                <field name="my_day_upcoming_days" class="oe_inline"/> days
+                            </div>
+                        </div>
+                    </setting>
+                </block>
+            </app>
+        </xpath>
+    </field>
+</record>
+
+
+    <record id="cyllo_my_day_config_action" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_id" ref="res_config_settings_view_form"/>
+        <field name="view_mode">form</field>
+        <field name="target">inline</field>
+        <field name="context">{'module': 'cyllo_project_todo', 'bin_size': False}</field>
+    </record>
+
+    <menuitem id="cyllo_todo_menu_todo"
+              name="To Do"
+              parent="project_todo.menu_todo_todos"
+              action="project_task_action_todo"
+              sequence="1"/>
+
+    <menuitem id="cyllo_my_day_menu"
+              name="My Day"
+              parent="project_todo.menu_todo_todos"
+              action="cyllo_my_day_window_action"
+              sequence="2"/>
+
+    <menuitem id="cyllo_todo_menu_configuration"
+              name="Configuration"
+              parent="project_todo.menu_todo_todos"
+              groups="-base.group_user,base.group_system"
+              sequence="90"/>
+    <menuitem id="cyllo_todo_menu_settings"
+              name="Settings"
+              parent="cyllo_todo_menu_configuration"
+              action="cyllo_my_day_config_action"
+              groups="-base.group_user,base.group_system"
+              sequence="1"/>
+
+</odoo>

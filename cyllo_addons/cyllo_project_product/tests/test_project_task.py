@@ -47,6 +47,13 @@ class TestProjectTask(TestProjectProductBase):
         self.assertFalse(task.allow_task_products)
         self.assertFalse(task.allow_extra_quotations)
 
+    def test_extra_quotation_fields_have_distinct_labels(self):
+        """The allow flag and the quotations list are told apart in filters and exports."""
+        fields_info = self.env['project.task'].fields_get(
+            ['allow_extra_quotations', 'extra_quotation_ids'], ['string'])
+        self.assertEqual(fields_info['allow_extra_quotations']['string'], 'Allow Extra Quotations')
+        self.assertEqual(fields_info['extra_quotation_ids']['string'], 'Extra Quotations')
+
     # ------------------------------------------------------------------
     # _compute_extra_quotation_count
     # ------------------------------------------------------------------

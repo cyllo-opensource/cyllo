@@ -21,4 +21,22 @@
         </xpath>
     </t>
 
+    <!-- Keep department selection available as a compact dropdown on phones. -->
+    <t t-inherit="hr_attendance.public_kiosk_manual_selection" t-inherit-mode="extension" owl="1">
+        <xpath expr="//div[hasclass('o_content')]" position="inside">
+            <details class="cyllo_mobile_department_filter d-md-none">
+                <summary><i class="fa fa-users me-2"/>Department <i class="fa fa-chevron-down ms-2"/></summary>
+                <div class="cyllo_mobile_department_options">
+                    <button type="button" t-on-click="(ev) => { this.onDepartementClick(false); ev.currentTarget.closest('details').open = false; }">All</button>
+                    <t t-foreach="this.props.departments" t-as="dep" t-key="dep.id">
+                        <button type="button" t-on-click="(ev) => { this.onDepartementClick(dep.id); ev.currentTarget.closest('details').open = false; }">
+                            <t t-esc="dep.name"/>
+                            <small class="text-muted ms-2"><t t-esc="dep.count"/></small>
+                        </button>
+                    </t>
+                </div>
+            </details>
+        </xpath>
+    </t>
+
 </templates>

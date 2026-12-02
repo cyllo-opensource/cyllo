@@ -67,6 +67,7 @@ patch(Systray.prototype, {
         const urlParams = currentUrl.searchParams;
         urlParams.delete("studio");
         urlParams.set("studio", "1");
+        sessionStorage.setItem('CyStudioTransition', '1');
         window.location.href = currentUrl.toString();
     },
 });

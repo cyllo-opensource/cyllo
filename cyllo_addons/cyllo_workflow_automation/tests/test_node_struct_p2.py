@@ -143,18 +143,6 @@ class TestNodeStructP2(TransactionCase):
         for field_name in loop_fields:
             self.assertIn(field_name, node._fields, f"Missing field: {field_name}")
 
-    # ───────────────────────── Approval fields ───────────────────────────────────
-
-    def test_13_approval_fields_exist(self):
-        """Approval-specific fields are present on node.struct."""
-        approval_fields = [
-            'approval_rule_type', 'approval_approver_user_id',
-            'approval_approver_group_id', 'approval_timeout_hours',
-        ]
-        node = self._make_node()
-        for field_name in approval_fields:
-            self.assertIn(field_name, node._fields, f"Missing field: {field_name}")
-
     # ───────────────────────── else_setup_code / notification_sticky ─────────────
 
     def test_14_else_setup_code_field_exists(self):

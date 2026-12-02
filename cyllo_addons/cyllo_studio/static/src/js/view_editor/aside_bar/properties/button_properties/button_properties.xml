@@ -92,6 +92,47 @@
                                          onUpdate="(v) => this.updateGroupIds(v)"/>
                 </div>
             </div>
+
+            <!-- Approval -->
+            <t t-if="state.hasApproval and buttonProperties.type === 'object'">
+                <div class="cy-prop-toggle-row mt-2">
+                    <span class="cy-toggle-label">Require Approval</span>
+                    <div class="cy-prop-toggle-right">
+                        <label class="cy-switch">
+                            <input type="checkbox" name="approval" t-on-change="onApprovalToggleClick" t-att-checked="buttonProperties.approval ? 'checked' : null"/>
+                            <span class="cy-slider"/>
+                        </label>
+                    </div>
+                </div>
+                <t t-if="buttonProperties.approval">
+                    <div class="dropdown-checkbox-container" style="margin-top: 8px;">
+                        <label class="cy-navbar_label">Approver Groups</label>
+                        <div class="cy-studio-custom-dropdown cy-studio-visible-to-drop-align">
+                            <MultiSelectDropDown allValues="groupsAllValues" selectedValues="approvalGroupsSelectedValues"
+                                                 onUpdate="(v) => this.updateApprovalGroupIds(v)"/>
+                        </div>
+                    </div>
+                    <div class="dropdown-checkbox-container" style="margin-top: 8px;">
+                        <label class="cy-navbar_label">Approver Users</label>
+                        <div class="cy-studio-custom-dropdown cy-studio-visible-to-drop-align">
+                            <MultiSelectDropDown allValues="usersAllValues" selectedValues="approvalUsersSelectedValues"
+                                                 onUpdate="(v) => this.updateApprovalUserIds(v)"/>
+                        </div>
+                    </div>
+                    <div class="cy-prop-toggle-row mt-2">
+                        <span class="cy-toggle-label">Approval Domain</span>
+                        <div class="cy-prop-toggle-right">
+                            <button class="cy-basedOn" data-attribute="approval_domain" t-on-click="onApprovalDomainClick">
+                                <span>Based on</span>
+                                <i class="fa fa-cog cy-setting-icon"/>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2 text-muted" style="font-size: 0.8em; margin-bottom: 8px;">
+                        <i>Note: Rule changes are only persisted when the button properties are saved. Undo/redo does not revert approval rules.</i>
+                    </div>
+                </t>
+            </t>
             <div class="cy-prop-toggle-row">
                 <span class="cy-toggle-label">Invisible</span>
                 <div class="cy-prop-toggle-right">

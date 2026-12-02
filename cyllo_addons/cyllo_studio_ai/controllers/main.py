@@ -103,6 +103,7 @@ class NewAIApp(Controller):
             'name': main_menu_name,
             'parent_id': False,
             'action': False,
+            'web_icon': 'cyllo_base,static/src/icons/demo_app-icon.svg',
         })
         model_action = None
         model = None
@@ -269,7 +270,12 @@ class NewAIApp(Controller):
                     'perm_unlink': True,
                 })
         action_id = model_action.id if model_action else ''  # Use the action created earlier for the model
-        list_view_url = f"/web?studio=1#action={action_id}&model={model.model}&view_type=list&menu_id={main_menu.id}"
+        is_studio = False
+        referrer = request.httprequest.referrer or ''
+        if 'studio=1' in referrer:
+            is_studio = True
+        base_path = "/web?studio=1" if is_studio else "/web"
+        list_view_url = f"{base_path}#action={action_id}&model={model.model}&view_type=list&menu_id={main_menu.id}"
         return {
             "redirect_url": list_view_url,
             "AppMenu": main_menu.id,

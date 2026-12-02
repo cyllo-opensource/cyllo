@@ -72,7 +72,7 @@ class ProjectPlanAllocation(models.TransientModel):
             'allocation_type_id': self.allocation_type_id.id,
             'project_id': self.project_id.id,
             'task_id': self.task_id.id,
+            'description': self.description,
         }) for employee in self.employee_ids]
-        self.task_id.is_allocated = True
         self.task_id.write(
             {'plan_allocation_ids': [Command.link(plan.id) for plan in plans]})

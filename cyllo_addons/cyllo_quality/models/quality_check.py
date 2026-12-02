@@ -19,8 +19,7 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-from odoo import api, fields, models
-
+from odoo import _, api, fields, models
 
 class QualityCheck(models.Model):
     _name = 'quality.check'
@@ -66,6 +65,23 @@ class QualityCheck(models.Model):
         ('fail', 'Fail'),
     ], string="Status", default='todo',
         tracking=True, compute='_compute_state', store=True)
+    restrict_if_failed = fields.Boolean(
+        string='Restrict Further Processing if Failed',
+        related='quality_control_id.restrict_if_failed', store=True)
+    failure_location_id = fields.Many2one(
+        'stock.location', string='Failure Location',
+        compute='_compute_failure_location_id', store=True, readonly=False,
+        help="Location the failed quantity is moved to. Defaults to the one "
+             "set on the quality control point and can be overridden here.")
+    failed_qty = fields.Float(
+        string='Failed Quantity', digits='Product Unit of Measure',
+        compute='_compute_failed_qty', store=True, readonly=False, copy=False,
+        help="Quantity to route to the Failure Location. Defaults to the "
+             "quantity covered by this check.")
+    is_failure_routed = fields.Boolean(
+        string='Failed Quantity Routed', readonly=True, copy=False)
+    failure_move_id = fields.Many2one(
+        'stock.move', string='Failure Move', readonly=True, copy=False)
 
     @api.model
     def create(self, vals):
@@ -98,6 +114,17 @@ class QualityCheck(models.Model):
                 else:
                     record.state = 'pass'
 
+    @api.depends('quality_control_id.failure_location_id')
+    def _compute_failure_location_id(self):
+        for record in self:
+            record.failure_location_id = \
+                record.quality_control_id.failure_location_id
+
+    @api.depends('state', 'quantity')
+    def _compute_failed_qty(self):
+        for record in self:
+            record.failed_qty = record.quantity if record.state == 'fail' else 0.0
+
     @api.depends('quality_control_id')
     def _compute_products(self):
         for record in self:
@@ -127,6 +154,24 @@ class QualityCheck(models.Model):
                     },
                 }) for qc in record.quality_control_id.quality_inspection_ids]
 
+    def _get_alert_product(self):
+        """Product to record on an alert raised from this check.
+        """
+        self.ensure_one()
+        if self.product_id:
+            return self.product_id
+        if not self.picking_id:
+            return self.env['product.product']
+        products = self.picking_id.move_ids_without_package.product_id
+        qcp = self.quality_control_id
+        if qcp:
+            all_categ = self.env.ref('product.product_category_all',
+                                     raise_if_not_found=False)
+            all_categ_id = all_categ.id if all_categ else False
+            products = products.filtered(
+                lambda p: qcp.is_matching_product(p, all_categ_id))
+        return products if len(products) == 1 else self.env['product.product']
+
     def _compute_qc_alert(self):
         for qc in self:
             qc.qc_alert_count = self.env['quality.alert'].search_count(
@@ -145,15 +190,14 @@ class QualityCheck(models.Model):
         }
 
     def get_quality_check_actions(self):
-        quality_control = self.read(
-            ['quality_check_line_ids', 'quality_control_id', 'control_type',
-             'product_id', 'user_id', 'quality_team_id', 'quantity'])
-        for qc_rec in self:
-            qc = next(
-                (rec for rec in quality_control if rec["id"] == qc_rec.id),
-                None)
-            if not qc:
-                quality_control.append(qc)
-            qc['quality_check_line_ids'] = qc_rec[
-                'quality_check_line_ids'].read()
+        quality_checks = self.exists()
+        if not quality_checks:
+            return []
+
+        quality_control = quality_checks.read(
+            ['reference', 'quality_check_line_ids', 'quality_control_id',
+             'control_type', 'product_id', 'user_id', 'quality_team_id',
+             'quantity'])
+        for qc, qc_rec in zip(quality_control, quality_checks):
+            qc['quality_check_line_ids'] = qc_rec.quality_check_line_ids.read()
         return quality_control

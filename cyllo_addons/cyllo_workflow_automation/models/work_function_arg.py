@@ -19,20 +19,22 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
+import ast as _ast_lib
 import base64
+import builtins
+import calendar
+from collections import defaultdict
+import functools
 import json as _json_lib
+import logging
 import os
 import time
+import traceback as _tb
 import types
-import functools
-import ast as _ast_lib
-import builtins
-from collections import defaultdict
-import logging
-import requests as _requests_lib
-from lxml import etree
 
 from dateutil.relativedelta import relativedelta
+from lxml import etree
+import requests as _requests_lib
 
 from odoo import _, api, exceptions, fields, models, tools
 from odoo.exceptions import AccessError
@@ -1578,7 +1580,6 @@ class WorkAuto(models.Model):
                 if 'action' in local_dict:
                     context['action'] = local_dict['action']
             except Exception as e:
-                import traceback as _tb
                 _logger.error(
                     "Workflow '%s' code execution error:\n%s",
                     getattr(self, 'name', '?'),
@@ -1859,7 +1860,6 @@ class WorkAuto(models.Model):
                 try:
                     nextcall = nextcall.replace(day=day)
                 except ValueError:
-                    import calendar
                     last_day = calendar.monthrange(nextcall.year, nextcall.month)[1]
                     nextcall = nextcall.replace(day=last_day)
 

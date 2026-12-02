@@ -20,8 +20,9 @@
 #
 #############################################################################
 from odoo import Command
-from . import models
+
 from . import controller
+from . import models
 
 
 def _post_init_hook(env):

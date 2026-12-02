@@ -19,11 +19,11 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-from . import workflow_report_attachment
-from . import node_struct
-from . import ir_module_module
 from . import ir_actions_act_window_view
+from . import ir_module_module
 from . import ir_ui_view
+from . import node_struct
 from . import wa_executor
 from . import webhook_response
 from . import work_function_arg
+from . import workflow_report_attachment

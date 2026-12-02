@@ -19,8 +19,8 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
-import mimetypes
 import inspect
+import mimetypes
 import secrets
 
 from odoo import http

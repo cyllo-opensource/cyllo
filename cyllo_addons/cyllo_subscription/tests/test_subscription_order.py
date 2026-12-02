@@ -109,7 +109,8 @@ class TestSubscriptionOrder(TestCylloSubscription):
             'subscription_order_line_ids': [
                 (fields.Command.create({'product_id': product.id}))]
         })
-        subscription_order.action_renew_order()
+        with self.assertRaises(ValidationError):
+            subscription_order.action_renew_order()
         self.assertFalse(self.subscription_order1.check_upsell_renewal)
         _logger.info("End test_action_renew_order")
 
@@ -121,6 +122,14 @@ class TestSubscriptionOrder(TestCylloSubscription):
 
     def test_action_upsell(self):
         _logger.info("Start tests test_action_upsell")
+        self.subscription_order2.state = 'posted'
+        self.env['account.move'].create({
+            'partner_id': self.partner.id,
+            'move_type': 'out_invoice',
+            'subscription_order_id': self.subscription_order2.id,
+            'date': fields.Date.today(),
+            'invoice_date': fields.Date.today(),
+        })
         self.subscription_order2.action_renew_order()
         self.assertTrue(self.subscription_order2.check_upsell_renewal)
         _logger.info("End tests test_action_upsell")

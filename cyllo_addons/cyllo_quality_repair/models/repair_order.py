@@ -94,20 +94,88 @@ class RepairOrder(models.Model):
 
     def action_view_quality_check(self):
         return {
-            'name': 'Quality Checks',
+            'name': 'Quality Check lines',
             'view_mode': 'tree,form',
-            'res_model': 'quality.check',
-            'domain': [('id', 'in', self.quality_check_ids.ids)],
+            'res_model': 'quality.check.line',
+            'domain': [('quality_check_id', 'in', self.quality_check_ids.ids)],
             'type': 'ir.actions.act_window',
             'target': 'current',
         }
 
+    def _get_restricted_quality_checks(self):
+        """Failed checks that must block End Repair."""
+        self.ensure_one()
+        return self.quality_check_ids.filtered(
+            lambda qc: qc.state == 'fail' and qc.restrict_if_failed)
+
+    def _check_quality_failure_restriction(self):
+        """Refuse End Repair for every failed restricted quality check."""
+        for repair in self:
+            for check in repair._get_restricted_quality_checks():
+                raise UserError(_(
+                    "Quality check %(reference)s failed for %(product)s. "
+                    "The quality control point %(point)s restricts further "
+                    "processing, so this repair cannot be ended.",
+                    reference=check.reference,
+                    product=check.product_id.display_name
+                            or repair.product_id.display_name,
+                    point=check.quality_control_id.name))
+
     def action_repair_end(self):
-        if self.is_quality_check:
-            pending = self.qc_count - self.qc_checked_count
-            if pending > 0:
-                raise UserError(_("You must complete %s pending quality checks before ending the repair.") % pending)
-            else:
-                raise UserError(_("You must generate and complete quality checks before ending the repair."))
+        for repair in self:
+            if repair.is_quality_check:
+                pending = repair.qc_count - repair.qc_checked_count
+                if pending > 0:
+                    raise UserError(_(
+                        "You must complete %s pending quality checks before ending the repair.") % pending)
+                raise UserError(_(
+                    "You must generate and complete quality checks before ending the repair."))
+            repair._check_quality_failure_restriction()
         return super(RepairOrder, self).action_repair_end()
+
+    def _get_quality_checks_to_route(self):
+        """Failed checks routed when restriction is not enabled."""
+        self.ensure_one()
+        return self.quality_check_ids.filtered(
+            lambda qc: qc.state == 'fail'
+            and not qc.restrict_if_failed
+            and qc.failure_location_id
+            and not qc.is_failure_routed)
+
+    def _route_failed_product(self, checks):
+        """Route the repair's existing completion move to the failure location."""
+        self.ensure_one()
+        location = checks[:1].failure_location_id
+        move = self.move_id
+        source = move.location_id or self.location_id
+        if not location or not move or not source or location == source:
+            return self.env['stock.move']
+        move.location_dest_id = location
+        move.move_line_ids.location_dest_id = location
+        checks.write({
+            'is_failure_routed': True,
+            'failure_move_id': move.id,
+        })
+        uom = self.product_uom or self.product_id.uom_id
+        self.message_post(body=_(
+            "Quality check failed: %(quantity)s %(uom)s of %(product)s "
+            "moved to %(location)s.",
+            quantity=self.product_qty,
+            uom=uom.name,
+            product=self.product_id.display_name,
+            location=location.display_name))
+        return move
+
+    def action_repair_done(self):
+        """Move the product to the failure location if its check failed."""
+        checks_by_repair = {}
+        for repair in self:
+            checks = repair._get_quality_checks_to_route()
+            if checks:
+                checks_by_repair[repair.id] = checks
+        res = super(RepairOrder, self).action_repair_done()
+        for repair in self.filtered(
+                lambda r: r.id in checks_by_repair and r.state == 'done'):
+            repair._route_failed_product(checks_by_repair[repair.id])
+        return res
 

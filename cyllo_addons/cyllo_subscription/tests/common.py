@@ -19,6 +19,8 @@
 #    If not, see <http://www.gnu.org/licenses/>.
 #
 #############################################################################
+from dateutil.relativedelta import relativedelta
+
 from odoo import fields
 from odoo.tests import common
 
@@ -27,6 +29,21 @@ class TestCylloSubscription(common.TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        if 'account.fiscal.year' in cls.env:
+            today = fields.Date.today()
+            existing_fy = cls.env['account.fiscal.year'].search([
+                ('start_date', '<=', today),
+                ('end_date', '>=', today),
+                ('company_id', '=', cls.env.company.id),
+            ], limit=1)
+            if not existing_fy:
+                cls.env['account.fiscal.year'].create({
+                    'name': f'FY {today.year}',
+                    'start_date': f'{today.year}-01-01',
+                    'end_date': f'{today.year}-12-31',
+                    'state': 'open',
+                    'company_id': cls.env.company.id,
+                })
         cls.partner = cls.env['res.partner'].create({
             'name': 'John',
             'street': 'street1',
@@ -92,13 +109,13 @@ class TestCylloSubscription(common.TransactionCase):
                                 'product_uom_qty': 1,
                                 'price_unit': 50.0,
                                 'time_based_price_id': cls.time_based.id,
-                                'trial_end': '2025-11-30',
+                                'trial_end': fields.Datetime.now() + relativedelta(days=30),
                             }), fields.Command.create({
                                 'product_id': cls.non_subscription_product.id,
                                 'product_uom_qty': 1,
                                 'price_unit': 50.0,
                                 'time_based_price_id': cls.time_based.id,
-                                'trial_end': '2025-11-30',
+                                'trial_end': fields.Datetime.now() + relativedelta(days=30),
                             })],
             })
         cls.sale_order5 = cls.env['sale.order'].create({
@@ -109,7 +126,7 @@ class TestCylloSubscription(common.TransactionCase):
                 'product_uom_qty': 1,
                 'price_unit': 50.0,
                 'time_based_price_id': cls.time_based.id,
-                'trial_end': '2025-11-30',
+                'trial_end': fields.Datetime.now() + relativedelta(days=30),
             })],
         })
         cls.subscription_order1 = cls.env['subscription.order'].create({
@@ -171,8 +188,8 @@ class TestCylloSubscription(common.TransactionCase):
             'move_type': 'out_invoice',
             'payment_reference': cls.subscription_order1.name,
             'invoice_origin': cls.subscription_order1.name,
-            'invoice_date_due': '2023-12-15',
-            'date': '2023-12-15',
+            'invoice_date_due': fields.Date.today(),
+            'date': fields.Date.today(),
             'is_subscription': True,
             'state': 'draft',
             'subscription_order_id': cls.subscription_order1.id,
@@ -185,8 +202,8 @@ class TestCylloSubscription(common.TransactionCase):
             'move_type': 'out_invoice',
             'payment_reference': cls.subscription_order4.name,
             'invoice_origin': cls.subscription_order4.name,
-            'invoice_date_due': '2023-12-15',
-            'date': '2023-12-15',
+            'invoice_date_due': fields.Date.today(),
+            'date': fields.Date.today(),
             'is_subscription': True,
             'state': 'draft',
             'subscription_order_id': cls.subscription_order4.id,

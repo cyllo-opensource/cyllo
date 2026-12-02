@@ -61,6 +61,17 @@ import {
 } from "./cyllo_kanban_record"
 export class KanbanComponents extends Component {
     static template = "cyllo_studio.KanbanComponents";
+    static SORTABLE_STATE_CLASSES = [
+        'sortable-ghost-source', 'sortable-ghost', 'sortable-chosen',
+        'sortable-drag', 'sortable-fallback',
+    ];
+    static PALETTE_ONLY_CLASSES = [
+        'cy-studio-icon', 'bg-secondary', 'rounded', 'px-2', 'py-1', 'border',
+        'border-white', 'text-white', 'cy-component-container', 'kanban-component-text',
+    ];
+    static KANBAN_BORDER_TYPES = [
+        'cy-studio-field', 'cy-studio-button', 'cy-studio-text', 'cy-studio-div',
+    ];
     setup() {
         this.rpc = useService("rpc");
         this.action = useService("action");
@@ -126,9 +137,7 @@ export class KanbanComponents extends Component {
                         });
 
                         const clone = evt.item;
-                        clone.__originalHTML = clone.innerHTML;
-                        clone.__originalClassName = clone.className;
-                        clone.__originalStyle = clone.getAttribute('style') || '';
+                        self.saveOriginalLook(clone);
 
                         let Edit = sessionStorage.getItem('KanbanEdit');
                         if (Edit){
@@ -142,40 +151,41 @@ export class KanbanComponents extends Component {
                                 animation: false,
                             });
                         }
-
-                       clone.classList.remove('cy-studio-icon', 'bg-secondary', 'rounded', 'px-2', 'py-1', 'border', 'border-white', 'text-white', 'cy-component-container', 'kanban-component-text');
-                       clone.removeAttribute('data-tooltip');
-                       if (clone.classList.contains('cy-studio-field')) {
-                           clone.classList.add('border-class', 'd-flex', 'justify-content-around', 'align-items-center')
-                       } else if (clone.classList.contains('cy-studio-button')) {
-                           clone.classList.add('border-class', 'd-flex', 'justify-content-around', 'align-items-center')
-
-                       } else if (clone.classList.contains('cy-studio-text')) {
-                           clone.classList.add('border-class', 'd-flex', 'justify-content-around', 'align-items-center')
-
-                       } else if (clone.classList.contains('cy-studio-div')) {
-                           clone.classList.add('border-class', 'd-flex', 'justify-content-around', 'align-items-center')
-                       } else if (clone.classList.contains('cy-studio-ribbon')) {
-                            clone.classList.add('ribbon', 'ribbon-top-right','sortable-ghost-source');
-                            clone.style.zIndex = '10';
-                            clone.style.opacity = '1';
-                            clone.innerHTML = `<span class="text-bg-danger"></span>`;
+                        // NOTE: the card preview look is NOT applied here. It is applied in
+                        // the target sortables' onChange, i.e. only while the tile is
+                        // really over a kanban card container.
+                    },
+                    // The tile moved back over the palette: show it as a normal palette tile.
+                    onChange: function (evt) {
+                        self.restorePaletteLook(evt.item);
+                    },
+                    // Also covers touch / fallback drags, where dragover is not fired.
+                    onMove: function (evt) {
+                        if (evt.to === component && evt.dragged.__previewApplied) {
+                            self.restorePaletteLook(evt.dragged);
                         }
                     },
                     onEnd: function (evt) {
                         divElements.forEach((element) => {
                             element.classList.remove('cy-studio-kanban-container');
                         });
+                        // Dropped back on the palette (or cancelled): fully restore the tile.
                         if (evt.to === evt.from) {
-                            const clone = evt.item;
-                            if (clone.__originalHTML !== undefined) {
-                                clone.innerHTML = clone.__originalHTML;
-                                clone.className = clone.__originalClassName;
-                                clone.setAttribute('style', clone.__originalStyle);
-                            }
+                            self.restorePaletteLook(evt.item);
                         }
                     },
                 });
+
+                // SortableJS does not fire onChange when the tile comes back to the palette
+                // (sort: false), so the card preview look would stay on it. Restore it on
+                // every dragover of the palette once the tile is really back inside it.
+                const onPaletteDragOver = () => {
+                    const dragged = Sortable.dragged;
+                    if (dragged && dragged.__previewApplied && dragged.parentNode === component) {
+                        self.restorePaletteLook(dragged);
+                    }
+                };
+                component.addEventListener('dragover', onPaletteDragOver);
 
                 const targetSortables = divElements.map((targetEl) => {
                     return Sortable.create(targetEl, {
@@ -192,6 +202,10 @@ export class KanbanComponents extends Component {
 
                         },
                         animation: 150,
+                        // The tile is now over a kanban card container: show the preview.
+                        onChange: function (evt) {
+                            self.applyPreviewLook(evt.item);
+                        },
                         onAdd: async function (evt) {
                             const el = evt.item;
                             const sibling = el.nextElementSibling;
@@ -301,6 +315,7 @@ export class KanbanComponents extends Component {
                 });
 
                 return () => {
+                component.removeEventListener('dragover', onPaletteDragOver);
                 try { sourceSortable.destroy(); } catch(e) {}
                     targetSortables.forEach(s => {
                 try {
@@ -313,6 +328,60 @@ export class KanbanComponents extends Component {
             () => [this.state.toggle]
         )
 
+    }
+
+    /**
+     * Remember the palette tile exactly as it looked before the drag started.
+     * @param {HTMLElement} el - The dragged palette tile.
+     */
+    saveOriginalLook(el) {
+        el.__originalHTML = el.innerHTML;
+        el.__originalClassName = el.className
+            .split(/\s+/)
+            .filter((c) => c && !KanbanComponents.SORTABLE_STATE_CLASSES.includes(c))
+            .join(' ');
+        el.__originalStyle = el.getAttribute('style') || '';
+        el.__originalTooltip = el.getAttribute('data-tooltip');
+        el.__previewApplied = false;
+    }
+
+    /**
+     * Give the dragged tile its "placed in the card" look
+     * (used while it is over a kanban card container).
+     * @param {HTMLElement} el - The dragged palette tile.
+     */
+    applyPreviewLook(el) {
+        if (el.__previewApplied || el.__originalHTML === undefined) {
+            return;
+        }
+        el.__previewApplied = true;
+        el.classList.remove(...KanbanComponents.PALETTE_ONLY_CLASSES);
+        el.removeAttribute('data-tooltip');
+        if (KanbanComponents.KANBAN_BORDER_TYPES.some((c) => el.classList.contains(c))) {
+            el.classList.add('border-class', 'd-flex', 'justify-content-around', 'align-items-center');
+        } else if (el.classList.contains('cy-studio-ribbon')) {
+            el.classList.add('ribbon', 'ribbon-top-right', 'sortable-ghost-source');
+            el.style.zIndex = '10';
+            el.style.opacity = '1';
+            el.innerHTML = `<span class="text-bg-danger"></span>`;
+        }
+    }
+
+    /**
+     * Put the tile back exactly as it was in the palette.
+     * @param {HTMLElement} el - The dragged palette tile.
+     */
+    restorePaletteLook(el) {
+        if (el.__originalHTML === undefined) {
+            return;
+        }
+        el.innerHTML = el.__originalHTML;
+        el.className = el.__originalClassName;
+        el.setAttribute('style', el.__originalStyle);
+        if (el.__originalTooltip !== null && el.__originalTooltip !== undefined) {
+            el.setAttribute('data-tooltip', el.__originalTooltip);
+        }
+        el.__previewApplied = false;
     }
 
 }

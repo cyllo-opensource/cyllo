@@ -17,9 +17,8 @@
 .editable-area .page {
     box-sizing: border-box;
     min-height: 297mm;
-    height: 297mm;
     /*width: 210mm;*/
-    overflow: hidden;
+    overflow: visible;
 }
 
 /* ── Footer Preview Strip ──────────────────────────── */
@@ -482,7 +481,6 @@
 .field-handle {
     color: white;
     font-size: 14px;
-    font-family: 'remixicon' !important;
     cursor: grab;
     padding: 2px;
     line-height: 1;
@@ -492,7 +490,6 @@
 .field-delete {
     color: #faf9f9;
     font-size: 14px;
-    font-family: 'remixicon' !important;
     cursor: pointer;
     padding: 2px;
     line-height: 1;
@@ -503,7 +500,6 @@
 .field-settings {
     color: #faf9f9;
     font-size: 14px;
-    font-family: 'remixicon' !important;
     line-height: 1;
     cursor: pointer;
     padding: 2px;
@@ -1425,6 +1421,11 @@
 .source-editor-container {
     height: 100%;
     position: relative;
+    /* The inline width set by the resize handle is authoritative — without
+       this the flex row shrinks the panel back as soon as the canvas needs
+       room, and the drag appears to do nothing. SOURCE_CANVAS_RESERVE in
+       studio_report.js is what keeps the canvas from being squeezed away. */
+    flex: 0 0 auto;
     box-shadow: 10px 0 20px rgba(0, 0, 0, 0.2);
     border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
@@ -1440,6 +1441,38 @@
     background: #2b2d31 !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     color: #fff !important;
+}
+
+/* Drag handle on the panel's right edge. Sits half outside the panel so it is
+   easy to grab without stealing clicks from the editor gutter. */
+.source-editor-resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -3px;
+    width: 7px;
+    cursor: col-resize;
+    z-index: 6;
+    background: transparent;
+    transition: background 0.15s ease;
+}
+
+.source-editor-resizer:hover,
+.source-editor-resizer.is-dragging {
+    background: rgba(158, 167, 0, 0.55);
+}
+
+/* While a resize is in flight nothing in the canvas may swallow the pointer —
+   the report <iframe> otherwise eats every move the moment the cursor
+   crosses into it and the handle stops tracking. */
+body.cy-source-resizing,
+body.cy-source-resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+body.cy-source-resizing iframe {
+    pointer-events: none !important;
 }
 
 /* ===================================================================
@@ -2333,10 +2366,28 @@
 /* ── Issue 4B: QR Block – visible in edit mode ───────────────────────────── */
 .s_qr_block {
     position: relative;
-    display: inline-block;
+    display: block;
+    width: -moz-fit-content;
+    width: fit-content;
     margin-top: 18px;
     /* room for the handle above */
-    vertical-align: top;
+}
+
+/* Because the wrapper shrink-wraps, auto margins — not text-align — are what
+   reproduce on the canvas the alignment the PDF gets from text-align. */
+.s_qr_block[data-qr-align="left"] {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.s_qr_block[data-qr-align="center"] {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.s_qr_block[data-qr-align="right"] {
+    margin-left: auto;
+    margin-right: 0;
 }
 
 /* The dashed placeholder is purely for edit-mode visibility */
@@ -3295,4 +3346,43 @@ body:has(.o_n_kanban_view) .cy-nav-menu>button.cy-viewEdits {
 
 .cy-logo-placeholder i {
     font-size: 22px;
+}
+
+/* ── Logo busy state ────────────────────────────────────────────────────────
+   Same footprint as .cy-logo-placeholder so the header does not reflow when it
+   swaps in. Deliberately NOT a :hover target: the old behaviour was the
+   placeholder sitting in its green hover state for the second or two the ORM
+   write took, which looked like a glitch rather than progress. */
+.cy-logo-loading {
+    width: 140px;
+    height: 70px;
+    border: 2px dashed #d1d5db;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #9ca3af;
+    font-size: 11px;
+    background: #f9fafb;
+    cursor: default;
+}
+
+.cy-logo-spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid #e5e7eb;
+    border-top-color: #9ea700;
+    border-radius: 50%;
+    animation: cy-logo-spin 0.7s linear infinite;
+}
+
+@keyframes cy-logo-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Honour the OS "reduce motion" setting: keep the ring, drop the spin. */
+@media (prefers-reduced-motion: reduce) {
+    .cy-logo-spinner { animation: none; }
 }

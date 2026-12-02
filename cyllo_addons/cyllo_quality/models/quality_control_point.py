@@ -57,9 +57,9 @@ class QualityControlPoint(models.Model):
         ('product', 'Product'),
         ('quantity', 'Quantity')
     ], default='operation', required=True, tracking=True,
-    help="Operation : Quality check is requested at Operation Level."
-         "Product : Quality check is requested for product"
-        "Quantity : Quality checkis requested for each new product quantity")
+        help="Operation: Quality check is requested at Operation Level.\n"
+             "Product: Quality check is requested for product.\n"
+             "Quantity: Quality check is requested for each new product quantity.")
     control_by = fields.Selection([
         ('all', 'All'),
         ('randomly', 'Randomly'),
@@ -74,8 +74,17 @@ class QualityControlPoint(models.Model):
         'res.company', required=True,
         default=lambda self: self.env.company, tracking=True)
     qc_check_count = fields.Integer(compute='_compute_quality_checks')
+    restrict_if_failed = fields.Boolean(
+        string='Restrict Further Processing if Failed', tracking=True,
+        help="Keep a product that failed this quality check out of the next "
+             "stage of the workflow. The failed quantity is routed to the "
+             "Failure Location; without one the transfer cannot be validated.")
     failure_location_id = fields.Many2one('stock.location',
-                                          string='Failure Location')
+                                          string='Failure Location',
+                                          tracking=True,
+                                          help="Location the failed quantity "
+                                               "is moved to instead of the "
+                                               "regular destination.")
     is_measure= fields.Boolean(string="Is measurable type", compute="_compute_is_measure")
 
     @api.depends("quality_inspection_ids.is_measure")

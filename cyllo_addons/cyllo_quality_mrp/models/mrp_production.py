@@ -64,6 +64,7 @@ class MrpProduction(models.Model):
                     quality_check = self.env['quality.check'].create({
                         'name': self.name,
                         'quality_control_id': qcp.id,
+                        'quality_team_id':qcp.quality_team_id.id,
                         'product_id': self.product_id.id,
                         'mo_id': self.id,
                         'control_type': qcp.control_type,
@@ -93,10 +94,10 @@ class MrpProduction(models.Model):
 
     def action_view_quality_check(self):
         return {
-            'name': 'Quality Checks',
+            'name': 'Quality Check lines',
             'view_mode': 'tree,form',
-            'res_model': 'quality.check',
-            'domain': [('id', 'in', self.quality_check_ids.ids)],
+            'res_model': 'quality.check.line',
+            'domain': [('quality_check_id', 'in', self.quality_check_ids.ids)],
             'type': 'ir.actions.act_window',
             'target': 'current',
         }

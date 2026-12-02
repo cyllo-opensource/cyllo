@@ -1997,6 +1997,35 @@ class StudioMode(Controller):
                             "readonly": False,
                         })
 
+            field_name = args[0].get("field_name")
+            if args[0].get("value", {}).get("field_info") and args[0]["value"]["field_info"].get("selection"):
+                field_rec = request.env["ir.model.fields"].search([
+                    ("model_id", "=", model_rec.id),
+                    ("name", "=", field_name),
+                ], limit=1)
+                
+                if field_rec and field_rec.ttype == 'selection' and field_rec.state == 'manual':
+                    new_selection = args[0]["value"]["field_info"]["selection"]
+                    existing_options = {opt.value: opt for opt in field_rec.selection_ids}
+                    
+                    commands = []
+                    # Keep track of keys to remove those that were deleted
+                    seen_keys = set()
+                    
+                    for idx, val in enumerate(new_selection):
+                        key, label = val[0], val[1]
+                        seen_keys.add(key)
+                        if key in existing_options:
+                            commands.append((1, existing_options[key].id, {'name': label, 'sequence': idx}))
+                        else:
+                            commands.append((0, 0, {'value': key, 'name': label, 'sequence': idx}))
+                            
+                    for key, opt in existing_options.items():
+                        if key not in seen_keys:
+                            commands.append((2, opt.id, 0))
+                            
+                    field_rec.write({'selection_ids': commands})
+
             for key, value in args[0]['value'].items():
                 if key and value is not None:
                     if key in ('domain', 'context', 'invisible', 'readonly', 'required', 'column_invisible',
@@ -2805,6 +2834,204 @@ class StudioMode(Controller):
 
     # --------------------------Button functionality ----------------------------------------------------
 
+    def _get_or_create_ir_button(self, model_rec, method):
+        """Return (or create) an ir.buttons entry for *method* on *model_rec*.
+
+        ir.buttons rows are normally populated by load_buttons_from_views().
+        When Studio creates a rule via the properties panel those rows may not
+        exist yet, so we create a minimal one here and let the normal sync
+        overwrite it later.
+        """
+        ir_buttons_env = request.env['ir.buttons'].sudo()
+        btn = ir_buttons_env.search([
+            ('model_id', '=', model_rec.id),
+            ('name', '=', method),
+        ], limit=1)
+        if not btn:
+            btn = ir_buttons_env.create({
+                'name': method,
+                'type': 'object',
+                'model_id': model_rec.id,
+            })
+        return btn
+
+    def _normalize_domain(self, domain_str):
+        """Convert a domain string to JSON-compatible list format.
+
+        The Studio expression editor returns Python-style tuple domains like:
+            [("user_id", "in", [5])]
+        But Odoo's domain widget (widget="domain") requires JSON list format:
+            [["user_id", "in", [5]]]
+
+        This method parses the Python literal and re-serialises it as JSON so
+        the saved value is accepted by the approval.rule domain widget.
+        """
+        if not domain_str or domain_str.strip() in ('[]', '', 'False', 'None'):
+            return '[]'
+        try:
+            parsed = ast.literal_eval(domain_str.strip())
+            # Convert any tuples to lists recursively (JSON has no tuple type)
+            def _to_list(obj):
+                if isinstance(obj, (list, tuple)):
+                    return [_to_list(i) for i in obj]
+                return obj
+            normalized = _to_list(parsed)
+            return json.dumps(normalized)
+        except Exception:
+            # If we can't parse it, return as-is and let the ORM validate
+            return domain_str
+
+    def _save_approval_rule(self, model_name, method, domain, group_ids, user_ids=None, old_method=None):
+        """Create or update the real approval.rule in cyllo_approval and keep
+        the lightweight cyllo.studio.approval.rule mirror in sync.
+
+        Rules are always created with rule_type='button' so that
+        approval.rule._patch_button_method() handles the runtime interception;
+        our custom dataset controller is therefore not needed for enforcement.
+        """
+        if not model_name or not method:
+            return
+        # Normalise domain to JSON list format so Odoo's domain widget accepts it
+        domain = self._normalize_domain(domain)
+        user_ids = list(user_ids or [])
+        model_rec = request.env['ir.model'].sudo().search(
+            [('model', '=', model_name)], limit=1)
+        if not model_rec:
+            return
+
+        approval_installed = 'approval.rule' in request.env
+
+        # ── 1. Archive any rule for the old method name ────────────────────
+        if old_method and old_method != method and approval_installed:
+            old_btn = request.env['ir.buttons'].sudo().search([
+                ('model_id', '=', model_rec.id), ('name', '=', old_method)
+            ], limit=1)
+            if old_btn:
+                request.env['approval.rule'].sudo().with_context(active_test=False).search([
+                    ('model_id', '=', model_rec.id),
+                    ('button_id', '=', old_btn.id),
+                    ('rule_type', '=', 'button'),
+                ]).write({'active': False})
+
+        # ── 2. Create / update the cyllo_approval rule ─────────────────────
+        if approval_installed:
+            btn = self._get_or_create_ir_button(model_rec, method)
+            rule_name = f"Studio: {model_name} / {method}"
+            # Use active_test=False so existing records with active=NULL/False
+            # are found and updated rather than causing a duplicate or domain miss.
+            approval_rule_env = request.env['approval.rule'].sudo().with_context(active_test=False)
+            base_rule = approval_rule_env.search([
+                ('model_id', '=', model_rec.id),
+                ('button_id', '=', btn.id),
+                ('rule_type', '=', 'button'),
+            ], limit=1)
+
+            def _build_line_vals(gids, uids):
+                """Build approval_line_ids Commands from group and user id lists."""
+                vals = []
+                for i, gid in enumerate(gids or []):
+                    vals.append(Command.create({'sequence': 10 * (i + 1), 'group_id': gid}))
+                offset = len(gids or [])
+                for i, uid in enumerate(uids or []):
+                    vals.append(Command.create({'sequence': 10 * (offset + i + 1), 'user_id': uid}))
+                if not vals:
+                    bg = request.env.ref('base.group_user', raise_if_not_found=False)
+                    if bg:
+                        vals.append(Command.create({'sequence': 10, 'group_id': bg.id}))
+                return vals
+
+            if not base_rule:
+                base_rule = approval_rule_env.create({
+                    'name': rule_name,
+                    'model_id': model_rec.id,
+                    'rule_type': 'button',
+                    'button_id': btn.id,
+                    'domain': domain or '[]',
+                    'auto_execute': True,
+                    'active': True,
+                    'approval_line_ids': _build_line_vals(group_ids, user_ids),
+                })
+            else:
+                # Update domain, reactivate, rebuild lines if groups/users changed.
+                current_gids = set(base_rule.approval_line_ids.mapped('group_id').ids) - {False}
+                current_uids = set(base_rule.approval_line_ids.mapped('user_id').ids) - {False}
+                base_rule.write({'domain': domain or '[]', 'name': rule_name, 'active': True})
+                if current_gids != set(group_ids or []) or current_uids != set(user_ids):
+                    base_rule.approval_line_ids.unlink()
+                    base_rule.write({'approval_line_ids': _build_line_vals(group_ids, user_ids)})
+
+        # ── 3. Keep the studio mirror in sync ──────────────────────────────
+        # Undo/redo (sessionStorage) does not cover rule changes; the rule is
+        # written only here on explicit save, never inside the undo stack.
+        # Use active_test=False so that an archived (active=False) mirror from a
+        # previous toggle-off is found and reactivated rather than triggering a
+        # duplicate-key error on the unique(model_id, method, active) constraint.
+        studio_env = request.env['cyllo.studio.approval.rule'].sudo().with_context(active_test=False)
+        mirror = studio_env.search([
+            ('model_id', '=', model_rec.id),
+            ('method', '=', method),
+        ], limit=1)
+        mirror_vals = {
+            'domain': domain or '[]',
+            'approver_group_ids': [Command.set(group_ids or [])],
+            'approver_user_ids': [Command.set(user_ids)],
+            'active': True,
+        }
+        if mirror:
+            mirror.write(mirror_vals)
+        else:
+            mirror_vals.update({'model_id': model_rec.id, 'method': method})
+            studio_env.create(mirror_vals)
+
+    def _archive_approval_rule(self, model_name, method):
+        """Deactivate the cyllo_approval rule and the studio mirror for *method*."""
+        if not model_name or not method:
+            return
+        model_rec = request.env['ir.model'].sudo().search(
+            [('model', '=', model_name)], limit=1)
+        if not model_rec:
+            return
+
+        # Archive the real approval.rule
+        if 'approval.rule' in request.env:
+            btn = request.env['ir.buttons'].sudo().search([
+                ('model_id', '=', model_rec.id), ('name', '=', method)
+            ], limit=1)
+            if btn:
+                request.env['approval.rule'].sudo().search([
+                    ('model_id', '=', model_rec.id),
+                    ('button_id', '=', btn.id),
+                    ('rule_type', '=', 'button'),
+                ]).write({'active': False})
+
+        # Archive the studio mirror
+        mirror = request.env['cyllo.studio.approval.rule'].sudo().search([
+            ('model_id', '=', model_rec.id), ('method', '=', method)
+        ])
+        if mirror:
+            mirror.write({'active': False})
+
+    @route('/cyllo_studio/save_approval_rule', type='json', auth="user", csrf=False)
+    def save_approval_rule_route(self, model_name, method, approval, domain, group_ids, user_ids=None):
+        """Save (or archive) a Studio approval rule without modifying the view arch.
+
+        This route is called directly from the button-properties panel when the
+        user toggles 'Require Approval' or changes the approver groups / domain /
+        approver users, so that the panel never needs to trigger a full
+        studio_reload just for rule persistence.
+        """
+        self.is_studio_user()
+        if approval:
+            self._save_approval_rule(
+                model_name, method,
+                domain or '[]',
+                [int(g) for g in (group_ids or [])],
+                user_ids=[int(u) for u in (user_ids or [])],
+            )
+        else:
+            self._archive_approval_rule(model_name, method)
+        return True
+
     @route('/cyllo_studio/add/button_item', type='json', auth="user", csrf=False)
     def add_button_item(self, kwargs, button_properties):
         """
@@ -2841,6 +3068,25 @@ class StudioMode(Controller):
         if button_properties.get('type') == 'workflow' and not button_properties.get('name'):
             button_string = button_properties.get('string', 'button')
             button_properties['name'] = f"studio_wf_{button_string.lower().replace(' ', '_')}"
+
+        approval = button_properties.pop('approval', False)
+        approval_domain = button_properties.pop('approval_domain', '[]')
+        approval_group_ids = button_properties.pop('approval_group_ids', [])
+        approval_user_ids = button_properties.pop('approval_user_ids', [])
+        # The arch is edited on kwargs['model'], but inside a One2Many subview
+        # the button's method belongs to the relation model. The panel sends
+        # that model explicitly so the rule written here is the same one
+        # /cyllo_studio/save_approval_rule reads back.
+        approval_model = button_properties.pop('approval_model', None) or kwargs['model']
+
+        button_name = button_properties.get('name')
+        if button_properties.get('type') == 'object' and button_name:
+            if approval:
+                self._save_approval_rule(
+                    approval_model, button_name, approval_domain,
+                    approval_group_ids, user_ids=approval_user_ids)
+            else:
+                self._archive_approval_rule(approval_model, button_name)
 
         button_string = button_properties.get('string', '')
         if view_type == 'tree' or view_type == 'list':
@@ -2947,6 +3193,35 @@ class StudioMode(Controller):
             button_string = button_properties.get('string', 'button')
             button_properties['name'] = f"studio_wf_{button_string.lower().replace(' ', '_')}"
 
+        approval = button_properties.pop('approval', False)
+        approval_domain = button_properties.pop('approval_domain', '[]')
+        approval_group_ids = button_properties.pop('approval_group_ids', [])
+        approval_user_ids = button_properties.pop('approval_user_ids', [])
+        # See add_button_item: the approval rule follows the method's own
+        # model, which is not always the model the arch is edited on.
+        approval_model = button_properties.pop('approval_model', None) or kwargs['model']
+
+        view_rec = self.get_studio_view(kwargs['viewId'], kwargs['model'], kwargs['viewType'])
+        form_node = etree.fromstring(view_rec.arch_base)
+
+        old_method = None
+        try:
+            node = form_node.xpath('/' + normalized_path)
+            if node:
+                old_method = node[0].get('name')
+        except Exception:
+            pass
+
+        button_name = button_properties.get('name')
+        if button_properties.get('type') == 'object' and button_name:
+            if approval:
+                self._save_approval_rule(
+                    approval_model, button_name, approval_domain,
+                    approval_group_ids, user_ids=approval_user_ids,
+                    old_method=old_method)
+            else:
+                self._archive_approval_rule(approval_model, button_name)
+
         xpath_patches = []
 
         attr_patch = f"""<xpath expr="/{normalized_path}" position="attributes">"""
@@ -2972,9 +3247,6 @@ class StudioMode(Controller):
         final_patch_xml = f"<data>{''.join(xpath_patches)}</data>"
 
         # Apply patches to view arch
-        view_rec = self.get_studio_view(kwargs['viewId'], kwargs['model'], kwargs['viewType'])
-        form_node = etree.fromstring(view_rec.arch_base)
-
         patch_node = etree.fromstring(final_patch_xml)
         for child in patch_node:
             form_node.append(child)
@@ -3033,9 +3305,17 @@ class StudioMode(Controller):
                 str: The XML patch string used for deletion.
         """
         self.is_studio_user()
-        view_arch = f'''<xpath expr="/{kwargs['path']}" position="replace"/>'''
         view_rec = self.get_studio_view(kwargs['view_id'], kwargs['model'], kwargs['viewType'])
         form_node = etree.fromstring(view_rec.arch_base)
+
+        try:
+            node = form_node.xpath('/' + kwargs['path'])
+            if node and node[0].get('type') == 'object' and node[0].get('name'):
+                self._archive_approval_rule(kwargs['model'], node[0].get('name'))
+        except Exception:
+            pass
+
+        view_arch = f'''<xpath expr="/{kwargs['path']}" position="replace"/>'''
         form_node.append(etree.fromstring(view_arch))
         view_rec.arch_base = etree.tostring(form_node, pretty_print=True, encoding='unicode')
         return view_arch
@@ -4443,6 +4723,12 @@ class StudioMode(Controller):
         elif kwargs['IconImage']:
             menu_item.web_icon_data = kwargs['IconImage'].split(',')[1]
 
+        # Register the app as an installed module so it appears in the
+        # Apps list immediately with a working Uninstall button.
+        request.env['cyllo.studio.export'].sudo().register_studio_app(
+            kwargs['appname'], [model.model]
+        )
+
         return menu_action.id, menu_item.id, model.model, views, model.id, model.name
 
     @route('/cyllo_studio/create_app/new_model', auth="user", csrf=False, type='json')
@@ -4558,6 +4844,13 @@ class StudioMode(Controller):
             'field_id': active_field.id,
             'json_value': json.dumps(True)
         })
+
+        # Register the app as an installed module so it appears in the
+        # Apps list immediately with a working Uninstall button.
+        request.env['cyllo.studio.export'].sudo().register_studio_app(
+            kwargs['appname'], [model_id.model]
+        )
+
         return (
             menu_action.id, model_id.model, model_id.id, menu_action, menu_item.read(['id', 'name', 'action']),
             menu_item.id, model_id.name, menu_action.id)
@@ -5172,10 +5465,30 @@ class StudioMode(Controller):
             return {"success": True}
         if isinstance(value, str):
             raw = value.strip()
-            try:
-                value = ast.literal_eval(raw)
-            except Exception:
-                pass
+            if field.ttype in ('char', 'text', 'html'):
+                value = raw
+            else:
+                try:
+                    evaluated_value = ast.literal_eval(raw)
+                    if field.ttype == 'selection':
+                        try:
+                            ModelClass = request.env[model]
+                            field_def = ModelClass._fields[field_name]
+                            if callable(field_def.selection):
+                                selection_opts = field_def.selection(ModelClass)
+                            else:
+                                selection_opts = field_def.selection or []
+                            keys = [k for k, v in selection_opts]
+                            if evaluated_value not in keys and raw in keys:
+                                value = raw
+                            else:
+                                value = evaluated_value
+                        except Exception:
+                            value = evaluated_value
+                    else:
+                        value = evaluated_value
+                except Exception:
+                    value = raw
 
         request.env['ir.default'].sudo().set(
             model_name=model,
@@ -5702,3 +6015,43 @@ class StudioMode(Controller):
             return {'success': False, 'message': f'Error: {str(e)}'}
 
 
+    @route('/cyllo_studio/export_module', auth='user', type='json', csrf=False)
+    def export_studio_module(self, export_configs=None):
+        """
+        Export Studio customisations and data records for multiple models as an installable Odoo module (.zip).
+        Returns base64-encoded zip data, filename, and any warnings.
+        """
+        self.is_studio_user()
+        if not request.env.user.has_group('base.group_system'):
+            raise AccessError(_("System Administrator access required."))
+        
+        zip_b64, filename, warnings = request.env['cyllo.studio.export'] \
+            .sudo().build_module_zip(export_configs)
+        
+        return {
+            'zip_b64': zip_b64,
+            'filename': filename,
+            'warnings': warnings
+        }
+
+    @route('/cyllo_studio/import_module', auth='user', type='http', methods=['POST'], csrf=False)
+    def import_studio_module(self):
+        """
+        Import and install a previously exported Studio module (.zip).
+        Requires multipart/form-data with a `module_zip` file field.
+        """
+        self.is_studio_user()
+        if not request.env.user.has_group('base.group_system'):
+            raise AccessError(_("System Administrator access required."))
+            
+        upload = request.httprequest.files.get('module_zip')
+        if not upload:
+            result = {'ok': False, 'message': _('No module_zip file provided in request.')}
+        else:
+            zip_bytes = upload.read()
+            result = request.env['cyllo.studio.export'].sudo().install_module_zip(zip_bytes)
+            
+        return request.make_response(
+            json.dumps(result),
+            [('Content-Type', 'application/json')]
+        )

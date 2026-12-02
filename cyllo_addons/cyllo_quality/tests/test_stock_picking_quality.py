@@ -112,6 +112,44 @@ class TestStockPickingQuality(QualityCommon):
         picking.action_quality_check()
         self.assertTrue(picking.is_quality_check_created)
 
+    def test_failed_check_routes_to_failure_location_without_restriction(self):
+        """A failure location routes a failed operation without blocking validation."""
+        self._make_qcp(failure_location_id=self.failure_location.id)
+        picking = self._make_picking()
+        picking.action_confirm()
+        picking.action_quality_check()
+
+        check = picking.quality_check_ids[0]
+        check.quality_check_line_ids.write({
+            'is_checked': True,
+            'status': 'fail',
+        })
+        picking.button_validate()
+
+        move = picking.move_ids_without_package[0]
+        self.assertEqual(move.state, 'done')
+        self.assertEqual(move.location_dest_id, self.failure_location)
+        self.assertTrue(check.is_failure_routed)
+        self.assertEqual(move.quantity, 5.0)
+
+    def test_failed_restricted_check_blocks_with_failure_location(self):
+        """Restriction blocks validation even when a failure location exists."""
+        self._make_qcp(
+            restrict_if_failed=True,
+            failure_location_id=self.failure_location.id,
+        )
+        picking = self._make_picking()
+        picking.action_confirm()
+        picking.action_quality_check()
+
+        check = picking.quality_check_ids[0]
+        check.quality_check_line_ids.write({
+            'is_checked': True,
+            'status': 'fail',
+        })
+        with self.assertRaises(UserError):
+            picking.button_validate()
+
     def test_action_quality_check_zero_qty_raises(self):
         """action_quality_check must raise UserError for zero-quantity moves on product QCP."""
         self._make_qcp(control_type='product')
@@ -205,3 +243,5 @@ class TestStockPickingQuality(QualityCommon):
         move.quantity = 10.0
         qc = picking.create_quality_checks(move, qcp)
         self.assertEqual(qc.quantity, 5)  # 50% of 10
+        self.assertEqual(qc.quality_team_id, qcp.quality_team_id)
+        self.assertEqual(qc.user_id, qcp.user_id)

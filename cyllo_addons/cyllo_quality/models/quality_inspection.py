@@ -69,6 +69,16 @@ class QualityInspection(models.Model):
             if record.inspection_type_id.id == measure_inspection_type_id:
                 record.is_measure = True
 
+    @api.constrains('inspection_type_id', 'unit_id')
+    def _check_measure_unit(self):
+        """A Measure inspection needs a Unit: without one the Start/End
+        range has no meaning and the recorded value cannot be read back."""
+        for record in self:
+            if record.is_measure and not record.unit_id:
+                raise ValidationError(_(
+                    "Please set a Unit for the Measure inspection '%s'.")
+                    % (record.inspection_action_id.name or ''))
+
     @api.onchange('inspection_type_id')
     def _onchange_inspection_type_id(self):
         """Clear measurement fields when the inspection type is not Measure."""

@@ -31,19 +31,26 @@ class PlanAllocation(models.Model):
         'task_id',
         string="Planned Allocation"
     )
-    is_allocated = fields.Boolean(default=False)
+    is_allocated = fields.Boolean(compute='_compute_is_allocated')
     allocation_count = fields.Integer(compute='_compute_allocation_count')
+
+    @api.depends('plan_allocation_ids')
+    def _compute_is_allocated(self):
+        """A task is allocated while it has at least one planned allocation."""
+        for task in self:
+            task.is_allocated = bool(task.plan_allocation_ids)
 
     @api.depends('plan_allocation_ids')
     def _compute_allocation_count(self):
         """Compute the number of allocations associated with this task."""
-        self.allocation_count = len(self.plan_allocation_ids)
+        for task in self:
+            task.allocation_count = len(task.plan_allocation_ids)
 
     def action_view_allocations(self):
         """Return an action to display related allocations."""
         return {
             'type': 'ir.actions.act_window',
-            'name': 'Allocation',
+            'name': _('Allocation'),
             'view_mode': 'tree',
             'res_model': 'plan.allocation',
             'domain': [('task_id', '=', self.id)],

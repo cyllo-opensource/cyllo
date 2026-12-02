@@ -18,8 +18,9 @@ export const icons = {
     'Action': 'cyllo_workflow_automation/static/src/img/node-icons/trigger.svg',
     'Activity': 'cyllo_workflow_automation/static/src/img/routine-cl.svg',
     'Loop': 'cyllo_workflow_automation/static/src/img/node-icons/iteration.svg',
+    'Reuse Automation': 'cyllo_workflow_automation/static/src/img/node-icons/Map.svg?v=2',
     'Window': 'cyllo_workflow_automation/static/src/img/node-icons/window.svg?v=2',
     'Duplicate': 'cyllo_workflow_automation/static/src/img/node-icons/duplicate.svg?v=2',
     'Webhook': 'cyllo_workflow_automation/static/src/img/node-icons/webhook.svg?v=2',
-    'Try Catch': 'cyllo_workflow_automation/static/src/img/node-icons/try-catch.svg',
+    'Try Catch': 'cyllo_workflow_automation/static/src/img/node-icons/try-catch.svg?v=2',
 };

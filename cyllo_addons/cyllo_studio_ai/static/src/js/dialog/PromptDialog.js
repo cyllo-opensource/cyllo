@@ -57,6 +57,9 @@ export class PromptDialog extends Component {
             this.env.bus.trigger('TOGGLE_MENU_SIDEBAR', {
                 hideMenu: false
             });
+            this.env.bus.trigger('IS_AI', {
+                isAI: false
+            });
         });
     }
     //Function to load previous history
@@ -198,10 +201,24 @@ export class PromptDialog extends Component {
                         });
                     }
                 }
-                localStorage.setItem("cy_selected_app", response.AppMenu || false)
-                localStorage.setItem("selectedAppName", response.AppName || false)
-                window.location.href = response.redirect_url;
-                window.location.reload()
+                localStorage.setItem("cy_selected_app", response.AppMenu || false);
+                localStorage.setItem("selectedAppName", response.AppName || false);
+                let redirectUrl = response.redirect_url;
+                if (new URLSearchParams(window.location.search).get("studio") === "1") {
+                    const url = new URL(redirectUrl, window.location.origin);
+                    url.searchParams.set("studio", "1");
+                    redirectUrl = url.pathname + url.search + url.hash;
+                    sessionStorage.setItem("CyStudioTransition", "1");
+                }
+                this.env.bus.trigger("IS_AI", {
+                    isAI: false,
+                });
+                this.env.bus.trigger("TOGGLE_MENU_SIDEBAR", {
+                    hideMenu: false,
+                });
+                // Navigating and then immediately reloading can cancel the
+                // navigation and leave the user on the Studio screen.
+                window.location.assign(redirectUrl);
             } else if (response.error) {
                 this.state.loading = false;
                 this.notificationService.add({

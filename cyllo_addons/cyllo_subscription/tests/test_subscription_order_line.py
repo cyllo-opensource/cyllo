@@ -36,11 +36,25 @@ class TestSubscriptionOrderLine(common.TransactionCase):
             'amount': 10,
             'type_tax_use': 'sale'
         })
+        cls.time_based = cls.env['time.based.price'].create({
+            'name': 'Monthly',
+            'subscription_unit': 'months',
+            'currency_id': cls.company.currency_id.id,
+            'duration': 1,
+        })
 
         cls.subscription_order = cls.env['subscription.order'].create({
             'name': 'Test Subscription Order',
             'partner_id': cls.partner.id,
+            'time_based_price_id': cls.time_based.id,
             'state': 'draft'
+        })
+
+        cls.subscription_order_confirmed = cls.env['subscription.order'].create({
+            'name': 'Test Confirmed Subscription Order',
+            'partner_id': cls.partner.id,
+            'time_based_price_id': cls.time_based.id,
+            'state': 'sale'
         })
 
         cls.subscription_order_line_draft = cls.env['subscription.order.line'].create({
@@ -50,7 +64,6 @@ class TestSubscriptionOrderLine(common.TransactionCase):
             'total_price': 110.0,
             'tax_ids': [(4, cls.tax.id)],
             'subscription_order_id': cls.subscription_order.id,
-            'state': 'draft'
         })
 
         cls.subscription_order_line_confirmed = cls.env['subscription.order.line'].create({
@@ -59,8 +72,7 @@ class TestSubscriptionOrderLine(common.TransactionCase):
             'subtotal': 200.0,
             'total_price': 220.0,
             'tax_ids': [(4, cls.tax.id)],
-            'subscription_order_id': cls.subscription_order.id,
-            'state': 'sale'
+            'subscription_order_id': cls.subscription_order_confirmed.id,
         })
 
     def test_unlink_except_confirmed(self):

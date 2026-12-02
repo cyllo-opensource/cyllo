@@ -408,6 +408,7 @@ class NodeStruct(models.Model):
         Create a new node.struct record with `data`, or update it if the record already exists.
         Returns the id of the saved or updated record.
         """
+        data = {field_name: field_value for field_name, field_value in data.items() if field_name in self._fields}
         struct_node_id = self or False
         if 'wa_static_attachment_ids' in data:
             data['wa_static_attachment_ids'] = [
@@ -429,6 +430,7 @@ class NodeStruct(models.Model):
             struct_node_id = self.create(data)
         else:
             self.write(data)
+            struct_node_id = self
         return struct_node_id.id
 
     def create_editable_reuse_copy(self):
@@ -445,6 +447,7 @@ class NodeStruct(models.Model):
         copied_automation = self.reused_work_auto_id.copy()
         copied_automation.write({
             'is_editable_copy': True,
+            'is_reusable': False,
         })
 
         updated_code = self.code or ''

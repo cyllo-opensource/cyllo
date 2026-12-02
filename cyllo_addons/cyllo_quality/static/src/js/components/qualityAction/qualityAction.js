@@ -41,8 +41,8 @@ export class QualityAction extends Component {
         const { blocked_by_id } = this.props.action;
         if (blocked_by_id) {
             const blockingAction = this.props.quality_check.quality_check_line_ids.find(l => l.quality_inspection_id[0] === blocked_by_id[0]);
-            console.log('Blocking Action State:', blockingAction ? { name: blockingAction.inspection_action_id[1], checked: blockingAction.is_checked } : 'Not Found');
-            if (blockingAction && !blockingAction.is_checked) {
+            console.log('Blocking Action State:', blockingAction ? { name: blockingAction.inspection_action_id[1], checked: blockingAction.is_checked, status: blockingAction.status } : 'Not Found');
+            if (blockingAction && !blockingAction.is_checked && !["pass", "fail"].includes(blockingAction.status)) {
                 this.notification.add(_t(`This action is blocked by ${blockingAction.inspection_action_id[1]}. Please complete it first.`), {
                     type: "warning",
                 });
@@ -68,7 +68,7 @@ export class QualityAction extends Component {
 
     handleModalClose(response) {
         this.props.handleModalToggle(false)
-        const status = response?.status;
+        const status = response ? response.status : undefined;
         if (["fail", "pass"].includes(status)) {
             this.state.isPass = status === "pass";
         } else {

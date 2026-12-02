@@ -262,6 +262,7 @@ export class CylloKanbanRecord extends KanbanRecord {
                         onAdd: existing.options.onAdd,
                         onStart: existing.options.onStart,
                         onEnd: existing.options.onEnd,
+                        onChange: existing.options.onChange,
                     });
                     existing.destroy();
                 }
@@ -329,6 +330,12 @@ export class CylloKanbanRecord extends KanbanRecord {
                             unglowTrash();
                         }
                         return !evt.dragged.contains(evt.related);
+                    },
+
+                    // Forward to the sidebar-component sortable so the dragged palette
+                    // tile gets its card preview look while it is over this container.
+                    onChange: function (evt) {
+                        savedOptions?.onChange?.call(this, evt);
                     },
 
                     onEnd: function (evt) {

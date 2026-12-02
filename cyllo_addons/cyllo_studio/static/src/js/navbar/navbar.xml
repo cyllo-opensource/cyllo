@@ -53,65 +53,27 @@
 							</button>
 							<div class="cy-miscellaneous_card" t-att-class="state.configOpen ? 'show' : ''">
 								<div class="menubar">
-									<div class="menu-item" t-if="state.isSystemAdmin" t-on-click="AccessRightsClick">
-										<div class="icon">
-											<i class="ri-user-settings-line"></i>
+									<t t-foreach="configItems" t-as="item" t-key="item_index">
+										<div t-if="!item.adminOnly or state.isSystemAdmin"
+											 t-att-class="'menu-item' + (item.isBeta ? ' cy-studio-beta' : '')"
+											 t-on-click="() => item.onClick(this)">
+											<div class="icon">
+												<i t-att-class="item.icon"></i>
+											</div>
+											<div class="text">
+												<h3>
+													<a href="#" t-esc="item.title"></a>
+												</h3>
+												<p t-esc="item.description"></p>
+											</div>
+											<span class="cy-arrow">
+												<i class="ri-arrow-right-s-line"></i>
+											</span>
+											<div t-if="item.isBeta" class="cy-studio-ribbon">
+												<div class="inner-text">Coming Soon</div>
+											</div>
 										</div>
-										<div class="text">
-											<h3>
-												<a href="#">Access Right</a>
-											</h3>
-											<p>Manage user permissions: view, create, edit, delete.</p>
-										</div>
-										<span class="cy-arrow">
-											<i class="ri-arrow-right-s-line"></i>
-										</span>
-									</div>
-									<div class="menu-item" t-on-click="ReportClick">
-										<div class="icon">
-											<i class="ri-article-line"></i>
-										</div>
-										<div class="text">
-											<h3>
-												<a href="#">Report</a>
-											</h3>
-											<p>Customizable documents for export/printing.</p>
-										</div>
-										<span class="cy-arrow">
-											<i class="ri-arrow-right-s-line"></i>
-										</span>
-									</div>
-									<div class="menu-item" t-if="state.isSystemAdmin" t-on-click="RecordRuleClick">
-										<div class="icon">
-											<i class="ri-file-lock-line"></i>
-										</div>
-										<div class="text">
-											<h3>
-												<a href="#">Record Rules</a>
-											</h3>
-											<p>Rules define access for CRUD operations.</p>
-										</div>
-										<span class="cy-arrow">
-											<i class="ri-arrow-right-s-line"></i>
-										</span>
-									</div>
-									<div class="menu-item cy-studio-beta" t-on-click="EmailTemplateClick">
-										<div class="icon">
-											<i class="ri-mail-open-line"></i>
-										</div>
-										<div class="text">
-											<h3>
-												<a href="#">Email Template</a>
-											</h3>
-											<p>Customize Email Template Layouts.</p>
-										</div>
-										<span class="cy-arrow">
-											<i class="ri-arrow-right-s-line"></i>
-										</span>
-										<div class="cy-studio-ribbon">
-											<div class="inner-text">Coming Soon</div>
-										</div>
-									</div>
+									</t>
 								</div>
 							</div>
 						</div>
