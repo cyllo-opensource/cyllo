@@ -57,6 +57,27 @@ class TestPlmEco(TransactionCase):
         self.assertEqual(eco.stage_id, self.stage_new, "ECO should be initialized with the lowest sequence stage (New)")
         self.assertEqual(eco.company_id, self.product.company_id, "Company ID should be computed from the associated product")
 
+    def test_eco_copy_starts_fresh_revision(self):
+        """ Duplicating an ECO must not copy workflow state or prior revision data. """
+        eco = self.env['plm.eco'].create({
+            'product_id': self.product.id,
+            'type_id': self.eco_type_product.id,
+        })
+        eco.action_start_revision()
+        eco.action_apply_revision()
+        product_version = self.product.version
+
+        duplicate = eco.copy()
+
+        self.assertEqual(duplicate.stage_id, self.stage_new, "A duplicate should start in the New stage")
+        self.assertFalse(duplicate.product_snapshot, "A duplicate should not keep the original product snapshot")
+        self.assertFalse(duplicate.diff_snapshot_html, "A duplicate should not keep the original diff snapshot")
+        self.assertFalse(duplicate.original_bom_id, "A duplicate should not keep the original BoM")
+        self.assertFalse(duplicate.comparison_bom_id, "A duplicate should not keep the compared BoM")
+        self.assertFalse(duplicate.revised_bom_id, "A duplicate should not keep the revised BoM")
+        self.assertEqual(self.product.version, product_version, "Duplicating an ECO must not increment the product version")
+        self.assertNotEqual(duplicate.name, eco.name, "A duplicate should receive its own ECO reference")
+
     def test_eco_workflow_actions(self):
         """ Verify workflow transitions: starting, applying, and cancelling revisions. """
         eco = self.env['plm.eco'].create({

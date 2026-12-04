@@ -5,11 +5,16 @@
         <field name="model">survey.question</field>
         <field name="inherit_id" ref="survey.survey_question_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='question_type']" position="after">
+                <field name="upload_max_size_kb" invisible="question_type != 'upload'"/>
+            </xpath>
             <xpath expr="//div[hasclass('o_preview_questions')]" position="inside">
                 <div invisible="question_type != 'upload'">
                     <span>Upload your document</span><br/>
                     <i class="fa fa-upload fa-4x" role="img" aria-label="Upload File" title="Upload File"/>
-                    <div class="text-muted">Max 100 KB</div>
+                    <div class="text-muted">
+                        Max <field name="upload_max_size_kb" readonly="1" class="oe_inline"/> KB
+                    </div>
                 </div>
             </xpath>
             <xpath expr="//page[@name='answers']" position="attributes">

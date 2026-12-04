@@ -25,7 +25,7 @@
     'category': 'Marketing/Surveys',
     'summary': "File upload question type for surveys",
     'description': """Adds an Upload File question type to surveys so participants
-    can answer by uploading a file of up to 100 KB.""",
+    can answer by uploading files up to a configurable size.""",
     'version': "1.0",
     'author': "Cyllo",
     'company': "Cyllo",

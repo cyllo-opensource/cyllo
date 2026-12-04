@@ -733,13 +733,12 @@ class CrmLead(models.Model):
             leads_in_stage = counts_by_stage.get(stage.id, 0)
             percentage = round((leads_in_stage / total_leads) * 100, 1)
 
-            if percentage > 0:  # Only include stages with leads
-                pipeline_data.append({
-                    'stage': stage.name,
-                    'value': percentage,
-                    'count': leads_in_stage,
-                    'color': colors[i % len(colors)]
-                })
+            pipeline_data.append({
+                'stage': stage.name,
+                'value': percentage,
+                'count': leads_in_stage,
+                'color': colors[i % len(colors)]
+            })
 
         return pipeline_data
 

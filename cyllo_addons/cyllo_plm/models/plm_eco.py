@@ -101,16 +101,18 @@ class PlmEco(models.Model):
         'mrp.bom',
         string="Original BoM",
         readonly=True,
+        copy=False,
     )
 
     comparison_bom_id = fields.Many2one(
         'mrp.bom',
         string="Compared Revised BoM",
         readonly=True,
+        copy=False,
     )
 
-    diff_snapshot_html = fields.Html(string='Diff Snapshot')
-    product_snapshot = fields.Text(string='Product Snapshot')
+    diff_snapshot_html = fields.Html(string='Diff Snapshot', copy=False)
+    product_snapshot = fields.Text(string='Product Snapshot', copy=False)
 
     document_ids = fields.One2many(
         'document.file',
@@ -126,6 +128,7 @@ class PlmEco(models.Model):
         default=lambda self: self._default_stage_id(),
         group_expand='_read_group_stage_ids',
         tracking=True,
+        copy=False,
         help = "Stages through which an ECO pass"
     )
 
@@ -154,7 +157,7 @@ class PlmEco(models.Model):
         help= "ECO applied on Product/BoM"
     )
 
-    revised_bom_id = fields.Many2one('mrp.bom', string="New revised BoM", readonly=True)
+    revised_bom_id = fields.Many2one('mrp.bom', string="New revised BoM", readonly=True, copy=False)
     document_count = fields.Integer(compute='_compute_document_count')
     company_id= fields.Many2one("res.company",
                                 string="Company",

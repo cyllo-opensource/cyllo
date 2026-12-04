@@ -109,9 +109,9 @@ class LinkedInAccount(models.Model):
     @api.model
     def get_linkedin_auth_url(self, account_id=False, username=False, client_id=False, client_secret=False):
         linkedin_auth_provider = self.env.ref(
-            'cyllo_linkedin.provider_linkedin'
+            'cyllo_linkedin.provider_linkedin', raise_if_not_found=False
         ).sudo()
-        if client_id or client_secret:
+        if linkedin_auth_provider and (client_id or client_secret):
             linkedin_auth_provider.write({
                 'client_id': client_id or linkedin_auth_provider.client_id,
                 'client_secret': client_secret or linkedin_auth_provider.client_secret,

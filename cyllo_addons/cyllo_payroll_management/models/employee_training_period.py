@@ -33,8 +33,8 @@ class EmployeeTrainingPeriod(models.Model):
     _rec_name = 'employee_id'
 
     employee_id = fields.Many2one('hr.employee', help='To add the employee name', required=True)
-    start_date = fields.Date(help='Start date of training', required=True)
-    end_date = fields.Date(help='End date of training', required=True)
+    start_date = fields.Date(help='Start date of training', required=True, default=fields.Date.today())
+    end_date = fields.Date(help='End date of training', required=True, default=fields.Date.add(fields.Date.today(), days=1))
     extended_end_date = fields.Date(help="Extended end date of training",compute='_compute_end_date',store=True)
     job_position_id = fields.Many2one(related="employee_id.job_id", help="Current employee job position")
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)

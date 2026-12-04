@@ -56,6 +56,9 @@ class HelpDeskTicket(models.Model):
             'default_partner_id': self.customer_id.id,
             'default_name': self.name,
             'default_helpdesk_ticket_id': self.id,
+            'default_medium_id': self.env.ref(
+                'cyllo_helpdesk_crm.utm_medium_helpdesk'
+            ).id,
         }
         self._message_log(body=_("CRM Lead creation initiated."))
         return action

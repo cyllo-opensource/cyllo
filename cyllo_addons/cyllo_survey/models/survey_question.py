@@ -22,7 +22,8 @@
 import base64
 import binascii
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class SurveyQuestion(models.Model):
@@ -33,6 +34,17 @@ class SurveyQuestion(models.Model):
     question_type = fields.Selection(
         selection_add=[('upload', 'Upload File')],
         ondelete={'upload': lambda records: records.write({'question_type': 'char_box'})})
+    upload_max_size_kb = fields.Integer(
+        string='Maximum file size (KB)',
+        default=100,
+        help='Maximum allowed size for an uploaded file in kilobytes.',
+    )
+
+    @api.constrains('upload_max_size_kb')
+    def _check_upload_max_size_kb(self):
+        for question in self:
+            if question.upload_max_size_kb < 1:
+                raise ValidationError(_('The maximum file size must be at least 1 KB.'))
 
     def validate_question(self, answer, comment=None):
         if self.question_type != 'upload':
@@ -56,6 +68,7 @@ class SurveyQuestion(models.Model):
             return {self.id: _('The uploaded file is not valid.')}
         if not size or not answer.get('name'):
             return {self.id: _('The uploaded file is not valid.')}
-        if size > self._upload_max_size:
-            return {self.id: _('The file must not exceed %s KB.', self._upload_max_size // 1024)}
+        max_size = self.upload_max_size_kb * 1024
+        if size > max_size:
+            return {self.id: _('The file must not exceed %s KB.', self.upload_max_size_kb)}
         return {}

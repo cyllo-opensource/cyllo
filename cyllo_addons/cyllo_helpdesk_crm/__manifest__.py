@@ -35,7 +35,9 @@
     'website': "https://www.cyllo.com",
     'depends': ['cyllo_helpdesk', 'crm'],
     'data': [
+        'data/utm_medium.xml',
         'views/helpdesk_ticket_views.xml',
+        'views/crm_lead_views.xml',
     ],
     'license': 'LGPL-3',
     'installable': True,
