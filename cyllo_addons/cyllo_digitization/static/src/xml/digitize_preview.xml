@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- ── Many2one Searchable Dropdown ─────────────────────────── -->
+    <t t-name="cyllo_digitization.DigitizeMany2One" owl="1">
+        <div class="dp-m2o-wrapper">
+            <!-- Selected value chip -->
+            <t t-if="state.selectedId">
+                <div class="dp-m2o-selected">
+                    <span class="dp-m2o-selected-name" t-esc="state.selectedName"/>
+                    <button class="dp-m2o-clear" type="button"
+                            t-on-click="clearSelection" title="Clear selection">
+                        <i class="fa fa-times"/>
+                    </button>
+                </div>
+            </t>
+
+            <!-- Search input (shown when no selection or searching) -->
+            <t t-if="!state.selectedId">
+                <div class="dp-m2o-search-wrap">
+                    <input type="text"
+                           class="dp-m2o-input form-control form-control-sm"
+                           t-att-placeholder="'Search ' + props.comodel + '...'"
+                           t-att-value="state.searchText"
+                           t-on-input="onInputChange"
+                           t-on-focus="onInputFocus"
+                           t-on-blur="onBlurDropdown"/>
+
+                    <!-- Dropdown results -->
+                    <div t-if="state.showDropdown" class="dp-m2o-dropdown">
+                        <t t-if="state.loading">
+                            <div class="dp-m2o-loading">
+                                <i class="fa fa-spinner fa-spin me-1"/> Searching...
+                            </div>
+                        </t>
+                        <t t-elif="state.results.length === 0">
+                            <div class="dp-m2o-empty">No results found</div>
+                        </t>
+                        <t t-else="">
+                            <t t-foreach="state.results" t-as="rec" t-key="rec.id">
+                                <div class="dp-m2o-option"
+                                     t-on-mousedown.prevent="() => this.selectRecord(rec)">
+                                    <t t-esc="rec.name"/>
+                                </div>
+                            </t>
+                        </t>
+                    </div>
+                </div>
+
+                <!-- Unresolved / Blocked: Status display -->
+                <t t-if="(isUnresolved and props.aiText) or (props.creationMode === 'cancel' and !state.selectedId)">
+                    <div t-attf-class="dp-m2o-unresolved {{ props.creationMode === 'auto' ? 'dp-m2o-auto' : (props.creationMode === 'ignore' ? 'dp-m2o-ignore' : (props.creationMode === 'cancel' ? 'dp-m2o-cancel' : '')) }}">
+                        <t t-if="props.creationMode === 'auto'">
+                            <span class="dp-m2o-ai-label text-success">
+                                <i class="fa fa-magic me-1"/>
+                                "<t t-esc="props.aiText"/>" will be created automatically
+                            </span>
+                            <label class="dp-m2o-create-toggle text-success">
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       t-att-checked="props.createEnabled"
+                                       t-on-change="onCreateChange"/>
+                                <span class="fw-semibold">Auto-create</span>
+                            </label>
+                        </t>
+                        <t t-elif="props.creationMode === 'ignore'">
+                            <span class="dp-m2o-ai-label text-muted">
+                                <i class="fa fa-minus-circle me-1"/>
+                                "<t t-esc="props.aiText"/>" skipped (field kept empty)
+                            </span>
+                        </t>
+                        <t t-elif="props.creationMode === 'cancel'">
+                            <span class="dp-m2o-ai-label text-danger">
+                                <i class="fa fa-times-circle me-1"/>
+                                <t t-if="props.aiText">
+                                    "<t t-esc="props.aiText"/>" not in database (creation blocked)
+                                </t>
+                                <t t-else="">
+                                    No matching record found (creation blocked)
+                                </t>
+                            </span>
+                        </t>
+                        <t t-else="">
+                            <span class="dp-m2o-ai-label">
+                                <i class="fa fa-exclamation-triangle text-warning me-1"/>
+                                "<t t-esc="props.aiText"/>" not in database
+                            </span>
+                            <label class="dp-m2o-create-toggle">
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       t-att-checked="props.createEnabled"
+                                       t-on-change="onCreateChange"/>
+                                <span>Create</span>
+                            </label>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+
+    <!-- ── Main Preview Dialog ──────────────────────────────────── -->
+    <t t-name="cyllo_digitization.DigitizePreviewDialog" owl="1">
+        <Dialog title="dialogTitle" size="'xl'" contentClass="'dp-dialog-content'">
+            <div class="dp-preview-container">
+
+                <!-- Sheet Card -->
+                <div class="dp-sheet-card">
+
+                    <!-- Creation Blocked Warning Banner -->
+                    <t t-if="isCreationBlocked">
+                        <div class="dp-blocked-banner alert alert-danger d-flex align-items-start mb-3">
+                            <i class="fa fa-ban fa-lg mt-1 me-2 text-danger flex-shrink-0"/>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold mb-1">Record creation blocked</div>
+                                <div class="small mb-1 text-danger-emphasis">
+                                    The following field(s) require a matching database record before creation:
+                                </div>
+                                <ul class="mb-0 small ps-3">
+                                    <t t-foreach="blockedReasons" t-as="reason" t-key="reason">
+                                        <li><t t-esc="reason"/></li>
+                                    </t>
+                                </ul>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- Duplicate Warning Banner -->
+                    <t t-if="showDuplicateWarning">
+                        <div class="dp-duplicate-banner alert alert-warning d-flex align-items-center justify-content-between">
+                            <div>
+                                <i class="fa fa-exclamation-triangle me-2"/>
+                                <strong>Duplicate detected: </strong>
+                                <span t-esc="duplicate.record_name"/>
+                                <span class="text-muted ms-2">
+                                    (matched on: <t t-esc="(duplicate.match_fields || []).join(', ')"/>)
+                                </span>
+                            </div>
+                            <div class="dp-duplicate-actions">
+                                <button class="btn btn-sm btn-outline-primary me-1"
+                                        t-on-click="openExistingRecord">
+                                    <i class="fa fa-external-link me-1"/>Open Existing
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        t-on-click="dismissDuplicate">
+                                    Dismiss
+                                </button>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- ── Regular Fields (2-Column Form Grid) ────────── -->
+                    <div class="dp-fields-grid">
+                        <t t-foreach="regularFields" t-as="entry" t-key="entry[0]">
+                            <t t-set="fname" t-value="entry[0]"/>
+                            <t t-set="meta" t-value="entry[1]"/>
+
+                            <div t-attf-class="dp-field-group {{ meta.type === 'text' || meta.type === 'html' ? 'dp-field-full' : '' }}">
+                                <label class="dp-field-label">
+                                    <span t-esc="meta.label"/>
+                                    <t t-if="meta.is_auto_sequence">
+                                        <span class="dp-badge-auto ms-1" title="Assigned by Odoo upon creation">
+                                            <i class="fa fa-lock me-1"/>Auto
+                                        </span>
+                                    </t>
+                                </label>
+
+                                <div class="dp-field-control">
+
+                                    <!-- Selection -->
+                                    <t t-if="meta.type === 'selection'">
+                                        <select class="form-select form-select-sm"
+                                                t-on-change="(ev) => this.onSelectionChange(fname, ev)">
+                                            <option value="">— Select —</option>
+                                            <t t-foreach="getSelectionEntries(meta)" t-as="opt" t-key="opt[0]">
+                                                <option t-att-value="opt[0]"
+                                                        t-att-selected="state.values[fname] === opt[0]">
+                                                    <t t-esc="opt[1]"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </t>
+
+                                    <!-- Many2one -->
+                                    <t t-elif="meta.type === 'many2one'">
+                                        <DigitizeMany2One
+                                            comodel="meta.comodel"
+                                            value="state.values[fname] || false"
+                                            displayName="meta.resolved_name || ''"
+                                            aiText="meta.ai_text || meta.ai_value || ''"
+                                            status="meta.status || 'empty'"
+                                            creationMode="meta.record_creation_mode || 'manual'"
+                                            onChange="(id, name) => this.onMany2oneChange(fname, id, name)"
+                                            onCreateToggle="(checked) => this.onMany2oneCreate(fname, meta.ai_text || meta.ai_value || '', checked)"
+                                            createEnabled="!!state.createFlags[fname]"
+                                        />
+                                    </t>
+
+                                    <!-- Boolean -->
+                                    <t t-elif="meta.type === 'boolean'">
+                                        <div class="form-check form-switch mt-1">
+                                            <input type="checkbox"
+                                                   class="form-check-input"
+                                                   t-att-checked="!!state.values[fname]"
+                                                   t-on-change="(ev) => this.onBooleanChange(fname, ev)"/>
+                                        </div>
+                                    </t>
+
+                                    <!-- Text / textarea -->
+                                    <t t-elif="meta.type === 'text' || meta.type === 'html'">
+                                        <textarea class="form-control form-control-sm dp-textarea"
+                                                  rows="3"
+                                                  t-on-input="(ev) => this.onScalarChange(fname, ev)"
+                                                  t-att-value="state.values[fname] || ''"/>
+                                    </t>
+
+                                    <!-- Numeric -->
+                                    <t t-elif="isNumericType(meta.type)">
+                                        <input t-att-type="getInputType(meta.type)"
+                                               class="form-control form-control-sm"
+                                               t-att-step="meta.type === 'integer' ? '1' : 'any'"
+                                               t-att-value="state.values[fname] ?? ''"
+                                               t-on-input="(ev) => meta.type === 'integer' ? this.onIntegerChange(fname, ev) : this.onNumberChange(fname, ev)"/>
+                                    </t>
+
+                                    <!-- Default: char, date, datetime -->
+                                    <t t-else="">
+                                        <input t-att-type="getInputType(meta.type)"
+                                               class="form-control form-control-sm"
+                                               t-att-class="meta.is_auto_sequence ? 'dp-input-autoseq' : ''"
+                                               t-att-value="state.values[fname] || ''"
+                                               t-att-disabled="meta.is_auto_sequence ? 'disabled' : undefined"
+                                               t-att-readonly="meta.readonly ? 'readonly' : undefined"
+                                               t-on-input="(ev) => this.onScalarChange(fname, ev)"/>
+                                        <small t-if="meta.is_auto_sequence" class="dp-autoseq-subtext text-muted">
+                                            <i class="fa fa-info-circle me-1"/>Assigned by Odoo on creation
+                                        </small>
+                                    </t>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+
+                    <!-- ── One2many Line Tables ──────────────────────── -->
+                    <t t-foreach="lineFields" t-as="lineEntry" t-key="lineEntry[0]">
+                        <t t-set="lfname" t-value="lineEntry[0]"/>
+                        <t t-set="lmeta" t-value="lineEntry[1]"/>
+                        <div class="dp-lines-section">
+                            <div class="dp-lines-header d-flex align-items-center justify-content-between">
+                                <h6 class="dp-lines-title mb-0">
+                                    <i class="fa fa-list me-1"/>
+                                    <t t-esc="lmeta.label"/>
+                                    <span class="dp-line-count badge ms-2">
+                                        <t t-esc="(state.values[lfname] || []).length"/> items
+                                    </span>
+                                </h6>
+                            </div>
+
+                            <div class="dp-lines-table-wrapper">
+                                <table class="dp-lines-table">
+                                    <thead>
+                                        <tr>
+                                            <t t-foreach="Object.entries(lmeta.children_schema || {})" t-as="colEntry" t-key="colEntry[0]">
+                                                <th t-esc="colEntry[1].label"/>
+                                            </t>
+                                            <th class="dp-col-actions"/>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <t t-foreach="(state.values[lfname] || [])" t-as="lineRow" t-key="lineRow_index">
+                                            <t t-set="lineIdx" t-value="lineRow_index"/>
+                                            <t t-set="lineMeta" t-value="(lmeta.lines || [])[lineIdx] || {}"/>
+                                            <tr>
+                                                <t t-foreach="Object.entries(lmeta.children_schema || {})" t-as="colEntry" t-key="colEntry[0]">
+                                                    <t t-set="childField" t-value="colEntry[0]"/>
+                                                    <t t-set="childSchema" t-value="colEntry[1]"/>
+                                                    <t t-set="cellMeta" t-value="lineMeta[childField] || {}"/>
+                                                    <td>
+                                                        <!-- Many2one cell -->
+                                                        <t t-if="childSchema.type === 'many2one'">
+                                                            <DigitizeMany2One
+                                                                comodel="childSchema.comodel"
+                                                                value="lineRow[childField] || false"
+                                                                displayName="cellMeta.resolved_name || ''"
+                                                                aiText="cellMeta.ai_text || cellMeta.ai_value || ''"
+                                                                status="cellMeta.status || 'empty'"
+                                                                creationMode="cellMeta.record_creation_mode || 'manual'"
+                                                                onChange="(id, name) => this.onLineMany2oneChange(lfname, lineIdx, childField, id, name)"
+                                                                onCreateToggle="(checked) => this.onLineMany2oneCreate(lfname, lineIdx, childField, cellMeta.ai_text || cellMeta.ai_value || '', checked)"
+                                                                createEnabled="!!state.lineCreateFlags[lfname + '.' + lineIdx + '.' + childField]"
+                                                            />
+                                                        </t>
+                                                        <!-- Selection cell -->
+                                                        <t t-elif="childSchema.type === 'selection'">
+                                                            <select class="form-select form-select-sm"
+                                                                    t-on-change="(ev) => this.onLineCellChange(lfname, lineIdx, childField, ev.target.value)">
+                                                                <option value="">—</option>
+                                                                <t t-foreach="Object.entries(childSchema.selection || {})" t-as="opt" t-key="opt[0]">
+                                                                    <option t-att-value="opt[0]"
+                                                                            t-att-selected="lineRow[childField] === opt[0]">
+                                                                        <t t-esc="opt[1]"/>
+                                                                    </option>
+                                                                </t>
+                                                            </select>
+                                                        </t>
+                                                        <!-- Many2many cell -->
+                                                        <t t-elif="childSchema.type === 'many2many'">
+                                                            <div class="dp-line-tags d-flex flex-wrap gap-1 align-items-center">
+                                                                <t t-foreach="cellMeta.tags || []" t-as="tag" t-key="tag.id">
+                                                                    <span class="badge bg-primary-subtle text-primary border">
+                                                                        <t t-esc="tag.name"/>
+                                                                    </span>
+                                                                </t>
+                                                                <t t-if="!(cellMeta.tags || []).length">
+                                                                    <span class="text-muted small">—</span>
+                                                                </t>
+                                                            </div>
+                                                        </t>
+                                                        <!-- Numeric cell -->
+                                                        <t t-elif="isNumericType(childSchema.type)">
+                                                            <input type="number"
+                                                                   class="form-control form-control-sm"
+                                                                   t-att-step="childSchema.type === 'integer' ? '1' : 'any'"
+                                                                   t-att-value="lineRow[childField] ?? ''"
+                                                                   t-on-input="(ev) => this.onLineNumberChange(lfname, lineIdx, childField, ev)"/>
+                                                        </t>
+                                                        <!-- Default text cell -->
+                                                        <t t-else="">
+                                                            <input type="text"
+                                                                   class="form-control form-control-sm"
+                                                                   t-att-value="lineRow[childField] || ''"
+                                                                   t-on-input="(ev) => this.onLineScalarChange(lfname, lineIdx, childField, ev)"/>
+                                                        </t>
+                                                    </td>
+                                                </t>
+                                                <td class="dp-col-actions">
+                                                    <button class="btn btn-sm dp-btn-remove-line"
+                                                            t-on-click="() => this.removeLine(lfname, lineIdx)"
+                                                            title="Remove line">
+                                                        <i class="fa fa-trash"/>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        </t>
+                                        <t t-if="!(state.values[lfname] || []).length">
+                                            <tr>
+                                                <td t-att-colspan="Object.keys(lmeta.children_schema || {}).length + 1"
+                                                    class="dp-lines-empty text-muted text-center py-4">
+                                                    <i class="fa fa-inbox fa-2x mb-2 d-block text-muted opacity-50"/>
+                                                    No line items extracted
+                                                </td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </t>
+
+                    <!-- ── Many2many Tags ────────────────────────────── -->
+                    <t t-foreach="tagFields" t-as="tagEntry" t-key="tagEntry[0]">
+                        <t t-set="tfname" t-value="tagEntry[0]"/>
+                        <t t-set="tmeta" t-value="tagEntry[1]"/>
+                        <div class="dp-tags-section">
+                            <label class="dp-field-label">
+                                <i class="fa fa-tags me-1"/> <t t-esc="tmeta.label"/>
+                            </label>
+                            <div class="dp-tag-list">
+                                <t t-foreach="tmeta.tags || []" t-as="tag" t-key="tag_index">
+                                    <span t-attf-class="dp-tag {{ tag.status === 'matched' ? 'dp-tag-matched' : (state.tagCreateFlags[tfname + ':' + tag.ai_value] ? 'dp-tag-will-create' : (tmeta.record_creation_mode === 'cancel' ? 'dp-tag-blocked' : 'dp-tag-unresolved')) }}">
+                                        <t t-esc="tag.resolved_name || tag.name || tag.ai_value"/>
+                                        <t t-if="tag.status === 'unresolved'">
+                                            <t t-if="tmeta.record_creation_mode === 'auto'">
+                                                <label class="dp-tag-create-check ms-1 mb-0" title="Auto-create record on save (uncheck to skip)">
+                                                    <input type="checkbox"
+                                                           class="form-check-input form-check-input-sm"
+                                                           t-att-checked="!!state.tagCreateFlags[tfname + ':' + tag.ai_value]"
+                                                           t-on-change="(ev) => this.onTagCreateToggle(tfname, tag.ai_value, ev.target.checked)"/>
+                                                    <span class="ms-1 small text-success fw-semibold">
+                                                        <i class="fa fa-magic me-1"/>Auto
+                                                    </span>
+                                                </label>
+                                            </t>
+                                            <t t-elif="tmeta.record_creation_mode === 'ignore'">
+                                                <span class="ms-1 small text-muted" title="Ignored (will not create record)">
+                                                    <i class="fa fa-minus-circle me-1"/>Ignored
+                                                </span>
+                                            </t>
+                                            <t t-elif="tmeta.record_creation_mode === 'cancel'">
+                                                <span class="ms-1 small text-danger" title="Unmatched (blocks creation)">
+                                                    <i class="fa fa-times-circle me-1"/>Blocked
+                                                </span>
+                                            </t>
+                                            <t t-else="">
+                                                <label class="dp-tag-create-check ms-1 mb-0" title="Create record in database">
+                                                    <input type="checkbox"
+                                                           class="form-check-input form-check-input-sm"
+                                                           t-att-checked="!!state.tagCreateFlags[tfname + ':' + tag.ai_value]"
+                                                           t-on-change="(ev) => this.onTagCreateToggle(tfname, tag.ai_value, ev.target.checked)"/>
+                                                    <span class="ms-1 small">Create</span>
+                                                </label>
+                                                <t t-if="!state.tagCreateFlags[tfname + ':' + tag.ai_value]">
+                                                    <span class="dp-tag-warn ms-1" title="Not found in database">
+                                                        <i class="fa fa-exclamation-circle"/>
+                                                    </span>
+                                                </t>
+                                            </t>
+                                        </t>
+                                    </span>
+                                </t>
+                                <t t-if="!(tmeta.tags || []).length">
+                                    <t t-if="tmeta.record_creation_mode === 'cancel'">
+                                        <span class="text-danger small">
+                                            <i class="fa fa-times-circle me-1"/>No tags found (creation blocked)
+                                        </span>
+                                    </t>
+                                    <t t-else="">
+                                        <span class="text-muted small">No tags extracted</span>
+                                    </t>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
+
+                </div><!-- /.dp-sheet-card -->
+
+            </div><!-- /.dp-preview-container -->
+
+            <!-- Footer buttons -->
+            <t t-set-slot="footer">
+                <button class="btn btn-secondary dp-btn-cancel" t-on-click="props.close">Cancel</button>
+                <button class="btn btn-primary dp-btn-primary" t-on-click="onConfirmCreate"
+                        t-att-disabled="state.creating or isCreationBlocked"
+                        t-att-title="isCreationBlocked ? 'Record creation is blocked because some fields are not matched in database' : ''">
+                    <t t-if="state.creating">
+                        <i class="fa fa-spinner fa-spin me-1"/>Creating...
+                    </t>
+                    <t t-elif="isCreationBlocked">
+                        <i class="fa fa-ban me-1"/>Creation Blocked
+                    </t>
+                    <t t-else="">
+                        <i class="fa fa-check me-1"/>Create Record
+                    </t>
+                </button>
+            </t>
+        </Dialog>
+    </t>
+
+</templates>

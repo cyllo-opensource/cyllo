@@ -44,7 +44,7 @@ SwitchLanguageMenu.components = {Dropdown, DropdownItem};
 export const languageSystrayItem = {
     Component: SwitchLanguageMenu,
     isDisplayed: (_) => {
-        return session.lang_count > 1;
+        return true;
     }
 };
 registry.category('systray').add('SwitchLanguageMenu', languageSystrayItem, {sequence: 1});

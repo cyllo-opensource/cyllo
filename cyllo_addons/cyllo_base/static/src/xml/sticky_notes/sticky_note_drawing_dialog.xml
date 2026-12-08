@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<template xml:space="preserve">
+    <t t-name="StickyNoteDrawingDialog" owl="1">
+        <t t-portal="'body'">
+            <div class="o_sticky_drawing_modal" style="position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(2px); z-index: 10000;">
+                <div class="o_sticky_drawing_card" t-ref="cardRef"
+                     t-att-style="'position: fixed; top:' + state.dialogRect.top + 'px; left:' + state.dialogRect.left + 'px; width:' + state.dialogRect.width + 'px; height:' + state.dialogRect.height + 'px; margin: 0; background: #ffffff; border-radius: 14px; box-shadow: 0 12px 36px rgba(0,0,0,0.28); display: flex; flex-direction: column; overflow: hidden;'">
+
+                    <!-- Modal Header (drag anywhere on it, except the action icons, to move the editor) -->
+                    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom"
+                         style="background: #f8f9fa; flex: 0 0 auto; cursor: move;"
+                         t-on-pointerdown="startDrag">
+                        <h5 class="m-0" style="font-size: 15px; font-weight: 600; color: #333;">
+                            <i class="fa fa-paint-brush me-2" style="color: #7c7bad;"/> Drawing Canvas
+                        </h5>
+                        <!-- Action icons: eraser, undo, redo, clear -->
+                        <div class="d-flex align-items-center o_sticky_drawing_noDrag" style="gap: 6px; cursor: default;">
+                            <div t-att-title="this.state.tool === 'eraser' ? 'Switch to pen' : 'Eraser'"
+                                 t-on-click="toggleEraser"
+                                 t-att-style="'width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s; background: ' + (this.state.tool === 'eraser' ? '#ffe0b2' : 'transparent') + '; border: 1.5px solid ' + (this.state.tool === 'eraser' ? '#ff9800' : '#ddd') + ';'">
+                                <i class="fa fa-eraser" style="font-size: 13px; color: #555;"/>
+                            </div>
+                            <!-- Undo: always present, just disabled (dimmed) when there's nothing to undo -->
+                            <div title="Undo" t-on-click="undo"
+                                 t-att-style="'width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1.5px solid #ddd; transition: background 0.15s, opacity 0.15s;' + (state.canUndo ? ' cursor: pointer; opacity: 1;' : ' cursor: default; opacity: 0.35; pointer-events: none;')"
+                                 onmouseenter="this.style.background='#f0f0f0'" onmouseleave="this.style.background='transparent'">
+                                <i class="fa fa-undo" style="font-size: 12px; color: #555;"/>
+                            </div>
+                            <!-- Redo: always present, just disabled (dimmed) when there's nothing to redo -->
+                            <div title="Redo" t-on-click="redo"
+                                 t-att-style="'width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1.5px solid #ddd; transition: background 0.15s, opacity 0.15s;' + (state.canRedo ? ' cursor: pointer; opacity: 1;' : ' cursor: default; opacity: 0.35; pointer-events: none;')"
+                                 onmouseenter="this.style.background='#f0f0f0'" onmouseleave="this.style.background='transparent'">
+                                <i class="fa fa-repeat" style="font-size: 12px; color: #555;"/>
+                            </div>
+                            <div title="Clear canvas" t-on-click="clearCanvas"
+                                 style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid #ddd; transition: background 0.15s;"
+                                 onmouseenter="this.style.background='#fde8e8'" onmouseleave="this.style.background='transparent'">
+                                <i class="fa fa-trash-o" style="font-size: 12px; color: #e74c3c;"/>
+                            </div>
+                            <div style="width: 1px; height: 22px; background: #ddd; margin: 0 2px;"/>
+                            <button class="btn-close" style="font-size: 10px;" type="button" t-on-click="cancel" aria-label="Close"/>
+                        </div>
+                    </div>
+
+                    <!-- ── Toolbar ── -->
+                    <div class="px-3 py-2 border-bottom" style="background: #fafafa; flex: 0 0 auto;">
+
+                        <!-- Row 1: Select + Pen + flowchart shape tools + text -->
+                        <div class="d-flex align-items-center flex-wrap" style="gap: 6px; margin-bottom: 10px;">
+                            <!-- Select (click an object to select it, drag to move it) -->
+                            <div t-on-click="selectSelectTool" title="Select / Move"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'select' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'select' ? '#ece9ff' : '#fff') + ';'">
+                                <i class="fa fa-mouse-pointer" style="font-size: 13px; color: #555;"/>
+                            </div>
+                            <!-- Delete selected object (only shown once something is selected) -->
+                            <div t-if="state.selectedId" t-on-click="deleteSelected" title="Delete selected"
+                                 style="width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid #f3b7b7; background: #fdeeee;">
+                                <i class="fa fa-trash-o" style="font-size: 13px; color: #e74c3c;"/>
+                            </div>
+                            <div style="width: 1px; height: 22px; background: #ddd; margin: 0 2px;"/>
+                            <!-- Pen (freehand) -->
+                            <div t-on-click="selectPen" title="Pen"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'pen' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'pen' ? '#ece9ff' : '#fff') + ';'">
+                                <i class="fa fa-pencil" style="font-size: 13px; color: #555;"/>
+                            </div>
+                            <!-- Line -->
+                            <div t-on-click="() => this.selectShape('line')" title="Line"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'line' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'line' ? '#ece9ff' : '#fff') + ';'">
+                                <svg width="16" height="16" viewBox="0 0 16 16"><line x1="2" y1="14" x2="14" y2="2" stroke="#555" stroke-width="2" stroke-linecap="round"/></svg>
+                            </div>
+                            <!-- Arrow -->
+                            <div t-on-click="() => this.selectShape('arrow')" title="Arrow"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'arrow' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'arrow' ? '#ece9ff' : '#fff') + ';'">
+                                <svg width="16" height="16" viewBox="0 0 16 16"><line x1="2" y1="14" x2="13" y2="3" stroke="#555" stroke-width="2" stroke-linecap="round"/><path d="M13 3 L13 7.5 M13 3 L8.5 3" stroke="#555" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                            </div>
+                            <!-- Rectangle (process box) -->
+                            <div t-on-click="() => this.selectShape('rectangle')" title="Rectangle / Process box"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'rectangle' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'rectangle' ? '#ece9ff' : '#fff') + ';'">
+                                <svg width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="1" fill="none" stroke="#555" stroke-width="2"/></svg>
+                            </div>
+                            <!-- Ellipse (start/end) -->
+                            <div t-on-click="() => this.selectShape('ellipse')" title="Ellipse / Start-End"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'ellipse' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'ellipse' ? '#ece9ff' : '#fff') + ';'">
+                                <svg width="16" height="16" viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="6" ry="4.5" fill="none" stroke="#555" stroke-width="2"/></svg>
+                            </div>
+                            <!-- Diamond (decision) -->
+                            <div t-on-click="() => this.selectShape('diamond')" title="Diamond / Decision"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'diamond' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'diamond' ? '#ece9ff' : '#fff') + ';'">
+                                <svg width="16" height="16" viewBox="0 0 16 16"><polygon points="8,2 14,8 8,14 2,8" fill="none" stroke="#555" stroke-width="2"/></svg>
+                            </div>
+                            <!-- Text -->
+                            <div t-on-click="() => this.selectShape('text')" title="Add text"
+                                 t-att-style="'width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1.5px solid ' + (this.state.tool === 'text' ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.tool === 'text' ? '#ece9ff' : '#fff') + ';'">
+                                <i class="fa fa-font" style="font-size: 13px; color: #555;"/>
+                            </div>
+                            <div t-if="this.state.tool !== 'pen' and this.state.tool !== 'eraser' and this.state.tool !== 'text'"
+                                 style="font-size: 10.5px; color: #999; margin-left: 4px;">
+                                Drag to draw · hold Shift to snap
+                            </div>
+                            <div t-if="this.state.tool === 'text'"
+                                 style="font-size: 10.5px; color: #999; margin-left: 4px;">
+                                Click the canvas to type · Esc to cancel
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Colour swatches -->
+                        <div class="d-flex align-items-center" style="gap: 8px; margin-bottom: 10px;">
+                            <t t-foreach="[
+                                {c: '#1a1a1a', label: 'Black'},
+                                {c: '#f05a5a', label: 'Red'},
+                                {c: '#f5a623', label: 'Orange'},
+                                {c: '#4caf50', label: 'Green'},
+                                {c: '#29b6f6', label: 'Cyan'},
+                                {c: '#ba68c8', label: 'Purple'},
+                                {c: '#e91e8c', label: 'Pink'},
+                                {c: '#a0877e', label: 'Brown'}
+                            ]" t-as="swatch" t-key="swatch.c">
+                                <div t-on-click="() => this.selectColor(swatch.c)"
+                                     t-att-title="swatch.label"
+                                     t-att-style="'width: 28px; height: 28px; border-radius: 50%; background-color: ' + swatch.c + '; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.25); transition: transform 0.12s, box-shadow 0.12s; flex-shrink: 0; border: 3px solid ' + (this.state.tool !== 'eraser' &amp;&amp; this.state.color === swatch.c ? '#ffffff' : swatch.c) + '; outline: 2.5px solid ' + (this.state.tool !== 'eraser' &amp;&amp; this.state.color === swatch.c ? swatch.c : 'transparent') + ';'"/>
+                            </t>
+                        </div>
+
+                        <!-- Row 3: Thickness dots (increasing size, selected shows ring) — stroke tools only -->
+                        <div t-if="this.state.tool !== 'text'" class="d-flex align-items-center" style="gap: 10px;">
+                            <t t-foreach="[
+                                {w: 1,  d: 4},
+                                {w: 2,  d: 6},
+                                {w: 4,  d: 9},
+                                {w: 7,  d: 13},
+                                {w: 11, d: 18},
+                                {w: 16, d: 24},
+                                {w: 22, d: 32}
+                            ]" t-as="sz" t-key="sz.w">
+                                <!-- Outer ring container (fixed 36x36) centres the dot -->
+                                <div t-on-click="() => this.selectLineWidth(sz.w)"
+                                     t-att-style="'width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; border: 2px solid ' + (this.state.tool !== 'eraser' &amp;&amp; this.state.lineWidth === sz.w ? '#1a1a1a' : 'transparent') + ';'">
+                                    <!-- Inner filled dot -->
+                                    <div t-att-style="'width: ' + sz.d + 'px; height: ' + sz.d + 'px; border-radius: 50%; background-color: #1a1a1a; flex-shrink: 0;'"/>
+                                </div>
+                            </t>
+                        </div>
+
+                        <!-- Row 3 (text tool): font-size choices, shown as "Aa" samples at increasing scale -->
+                        <div t-if="this.state.tool === 'text'" class="d-flex align-items-center" style="gap: 8px;">
+                            <t t-foreach="[
+                                {s: 12, label: 'S'},
+                                {s: 16, label: 'M'},
+                                {s: 20, label: 'L'},
+                                {s: 28, label: 'XL'},
+                                {s: 40, label: 'XXL'}
+                            ]" t-as="ts" t-key="ts.s">
+                                <div t-on-click="() => this.selectTextSize(ts.s)"
+                                     t-att-title="ts.label"
+                                     t-att-style="'min-width: 36px; height: 36px; padding: 0 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; border: 1.5px solid ' + (this.state.textSize === ts.s ? '#7c7bad' : '#ddd') + '; background: ' + (this.state.textSize === ts.s ? '#ece9ff' : '#fff') + ';'">
+                                    <span t-att-style="'font-family: Arial, Helvetica, sans-serif; font-weight: 600; color: #333; font-size: ' + Math.min(20, 10 + ts.s / 4) + 'px;'">Aa</span>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Area (fills remaining height so it grows/shrinks with the editor) -->
+                    <div t-ref="canvasWrapRef" style="position: relative; flex: 1 1 auto; min-height: 0; padding: 12px; background: #fff; user-select: none; box-sizing: border-box;">
+                        <canvas t-ref="canvasRef"
+                                t-on-pointerdown="onPointerDown"
+                                t-on-pointermove="onPointerMove"
+                                t-on-pointerup="onPointerUp"
+                                t-on-pointerleave="onPointerUp"
+                                t-att-style="'border: 1px dashed #ddd; border-radius: 8px; cursor: ' + (this.state.tool === 'text' ? 'text' : this.state.tool === 'select' ? (state.selectedId ? 'grab' : 'default') : 'crosshair') + '; touch-action: none; background-color: #ffffff; width: 100%; height: 100%; display: block;'"/>
+
+                        <!-- Floating text box: appears where the canvas was clicked with the Text tool -->
+                        <t t-if="state.textBox">
+                            <div t-on-pointerdown="(ev) => ev.stopPropagation()"
+                                 t-att-style="'position: absolute; left: ' + state.textBox.left + 'px; top: ' + state.textBox.top + 'px; z-index: 2;'">
+                                <textarea t-ref="textBoxInputRef"
+                                          t-model="state.textBox.value"
+                                          t-on-keydown="onTextBoxKeydown"
+                                          placeholder="Type text…"
+                                          t-att-style="'display: block; min-width: 140px; min-height: 34px; padding: 4px 6px; border: 1.5px dashed #7c7bad; border-radius: 4px; background: rgba(255,255,255,0.9); outline: none; resize: both; overflow: auto; font-family: Arial, Helvetica, sans-serif; line-height: 1.25; color: ' + state.color + '; font-size: ' + state.textSize + 'px;'"/>
+                                <div style="display: flex; gap: 4px; margin-top: 3px;">
+                                    <div t-on-click="() => this._commitTextBox()" title="Add text"
+                                         style="width: 22px; height: 22px; border-radius: 50%; background: #7c7bad; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                                        <i class="fa fa-check" style="font-size: 10px; color: #fff;"/>
+                                    </div>
+                                    <div t-on-click="discardTextBox" title="Discard"
+                                         style="width: 22px; height: 22px; border-radius: 50%; background: #eee; border: 1px solid #ccc; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                                        <i class="fa fa-times" style="font-size: 10px; color: #555;"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+
+                    <!-- Modal Footer -->
+                    <div class="d-flex align-items-center justify-content-end px-3 py-2 border-top" style="background: #f8f9fa; gap: 8px; flex: 0 0 auto;">
+                        <button class="btn btn-sm btn-secondary" type="button" t-on-click="cancel">Cancel</button>
+                        <button class="btn btn-sm btn-primary" type="button" t-on-click="save">
+                            <i class="fa fa-check me-1"/> Save Drawing
+                        </button>
+                    </div>
+
+                    <!-- Resize hotspots: invisible drag zones on every edge and corner (no visual marks) -->
+                    <div t-on-pointerdown="(ev) => this.startResize('n', ev)"
+                         style="position: absolute; top: 0; left: 14px; right: 14px; height: 7px; cursor: ns-resize; z-index: 3;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('s', ev)"
+                         style="position: absolute; bottom: 0; left: 14px; right: 14px; height: 7px; cursor: ns-resize; z-index: 3;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('w', ev)"
+                         style="position: absolute; left: 0; top: 14px; bottom: 14px; width: 7px; cursor: ew-resize; z-index: 3;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('e', ev)"
+                         style="position: absolute; right: 0; top: 14px; bottom: 14px; width: 7px; cursor: ew-resize; z-index: 3;"/>
+
+                    <div t-on-pointerdown="(ev) => this.startResize('nw', ev)"
+                         style="position: absolute; top: 0; left: 0; width: 14px; height: 14px; cursor: nwse-resize; z-index: 4;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('ne', ev)"
+                         style="position: absolute; top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; z-index: 4;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('sw', ev)"
+                         style="position: absolute; bottom: 0; left: 0; width: 14px; height: 14px; cursor: nesw-resize; z-index: 4;"/>
+                    <div t-on-pointerdown="(ev) => this.startResize('se', ev)"
+                         style="position: absolute; bottom: 0; right: 0; width: 14px; height: 14px; cursor: nwse-resize; z-index: 4;"/>
+
+                </div>
+            </div>
+        </t>
+    </t>
+</template>

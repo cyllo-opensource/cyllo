@@ -29,8 +29,6 @@ from odoo.exceptions import ValidationError
 class SurveyQuestion(models.Model):
     _inherit = 'survey.question'
 
-    _upload_max_size = 100 * 1024
-
     question_type = fields.Selection(
         selection_add=[('upload', 'Upload File')],
         ondelete={'upload': lambda records: records.write({'question_type': 'char_box'})})
@@ -45,6 +43,19 @@ class SurveyQuestion(models.Model):
         for question in self:
             if question.upload_max_size_kb < 1:
                 raise ValidationError(_('The maximum file size must be at least 1 KB.'))
+
+    @api.constrains('answer_score', 'is_scored_question')
+    def _check_upload_response_scores(self):
+        for question in self.filtered(lambda q: q.question_type == 'upload'):
+            over_scored_lines = self.env['survey.user_input.line'].search_count([
+                ('question_id', '=', question.id),
+                ('answer_type', '=', 'upload'),
+                ('answer_score', '>', question.answer_score if question.is_scored_question else 0),
+            ])
+            if over_scored_lines:
+                raise ValidationError(_(
+                    'The maximum score cannot be lower than a score already assigned to an uploaded answer.'
+                ))
 
     def validate_question(self, answer, comment=None):
         if self.question_type != 'upload':

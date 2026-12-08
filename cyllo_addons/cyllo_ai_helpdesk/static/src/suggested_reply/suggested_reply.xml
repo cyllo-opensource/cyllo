@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="cyllo_ai_helpdesk.SuggestedReplyCogItem">
+        <CogMenuItem t-if="!isSolved" onClick="() => this.onClick()" class="'o_cyllo_sr_item'">
+            <t t-set-slot="icon">
+                <i class="ri-sparkling-line"/>
+            </t>
+            <t t-set-slot="text">
+                Suggested reply<t t-if="state.count"> · <t t-esc="state.count"/></t>
+            </t>
+        </CogMenuItem>
+    </t>
+
+    <t t-name="cyllo_ai_helpdesk.SuggestedReplyCard">
+        <div class="o_cyllo_sr_card">
+            <div class="sr-card-head">
+                <i class="ri-sparkling-line sr-card-icon"/>
+                <div class="sr-card-titles">
+                    <div class="sr-card-title">
+                        <t t-if="data and data.matches.length">
+                            <t t-esc="data.matches.length"/> similar solved tickets
+                        </t>
+                        <t t-elif="data">No matching solved ticket</t>
+                        <t t-else="">Suggested reply</t>
+                    </div>
+                    <div t-if="data" class="sr-card-sub">
+                        <t t-esc="data.ticket.ref"/> · <t t-esc="data.ticket.name"/>
+                    </div>
+                </div>
+                <button t-if="data" type="button" class="sr-card-expand"
+                        title="Open full view" aria-label="Open full view" t-on-click="expand">
+                    <i class="ri-expand-diagonal-line"/>
+                </button>
+            </div>
+
+            <div t-if="state.loading" class="sr-card-loading">
+                <span class="spinner-border spinner-border-sm" role="status"/>
+                <span>Looking for solved tickets like this one…</span>
+            </div>
+            <div t-elif="state.error and !data" class="sr-card-error" t-esc="state.error"/>
+            <t t-elif="data">
+                <div t-if="data.matches.length" class="sr-card-matches">
+                    <div t-foreach="data.matches" t-as="match" t-key="match.id" class="sr-card-match">
+                        <div class="sr-card-match-name">
+                            <t t-esc="match.ref"/> · <t t-esc="match.name"/>
+                        </div>
+                        <div class="sr-card-match-meta">
+                            <t t-if="match.rating">★ <t t-esc="match.rating"/> · </t>closed <t t-esc="match.closed"/>
+                        </div>
+                    </div>
+                </div>
+                <div t-if="data.draft" class="sr-card-draft">
+                    <div class="sr-card-draft-head">
+                        Drafted reply
+                        <span t-if="confidenceLabel" t-attf-class="sr-chip sr-chip-{{ data.confidence }}"
+                              t-esc="confidenceLabel"/>
+                    </div>
+                    <div class="sr-card-draft-text" t-esc="data.draft"/>
+                </div>
+                <div t-elif="data.missing_info" class="sr-card-note">
+                    Ask the customer: <t t-esc="data.missing_info"/>
+                </div>
+                <div t-if="data.notice" class="sr-card-note" t-esc="data.notice"/>
+                <div t-if="data.draft or savedAt" class="sr-card-actions">
+                    <button t-if="data.draft" type="button" class="btn btn-sm btn-primary"
+                            t-on-click="insert">Insert into reply</button>
+                    <span t-if="savedAt" class="sr-card-saved">as of <t t-esc="savedAt"/></span>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="cyllo_ai_helpdesk.SuggestedReplyDialog">
+        <Dialog title="title" size="'xl'" contentClass="'o_cyllo_sr_dialog'">
+            <div t-if="state.loading" class="sr-loading">
+                <span class="spinner-border spinner-border-sm" role="status"/>
+                <span>Looking for solved tickets like this one…</span>
+            </div>
+            <div t-elif="state.error" class="alert alert-danger mb-0" role="alert" t-esc="state.error"/>
+            <div t-elif="state.data" class="sr-body">
+                <section class="sr-col">
+                    <h6 class="sr-col-title">Similar solved tickets</h6>
+                    <p t-if="!state.data.matches.length" class="sr-empty">
+                        <t t-if="state.data.notice" t-esc="state.data.notice"/>
+                        <t t-else="">None of the solved tickets is the same problem.</t>
+                    </p>
+                    <button t-foreach="state.data.matches" t-as="match" t-key="match.id" type="button"
+                            t-attf-class="sr-match {{ match_first ? 'sr-match-best' : '' }}"
+                            t-on-click="() => this.openTicket(match)">
+                        <span class="sr-match-name"><t t-esc="match.ref"/> · <t t-esc="match.name"/></span>
+                        <span class="sr-match-meta">
+                            <t t-esc="match.customer"/>
+                            <t t-if="match.rating"> · ★ <t t-esc="match.rating"/></t>
+                            · closed <t t-esc="match.closed"/>
+                        </span>
+                        <span t-if="match.why" class="sr-match-line"><b>Why:</b> <t t-esc="match.why"/></span>
+                        <span t-if="match.fix" class="sr-match-line"><b>Fix:</b> <t t-esc="match.fix"/></span>
+                    </button>
+                </section>
+                <section class="sr-col">
+                    <div class="sr-col-head">
+                        <h6 class="sr-col-title">Drafted reply</h6>
+                        <span t-if="confidenceLabel" t-attf-class="sr-chip sr-chip-{{ state.data.confidence }}"
+                              t-esc="confidenceLabel"/>
+                    </div>
+                    <textarea class="form-control sr-draft" t-model="state.draft" rows="14"
+                              placeholder="No draft: write the reply yourself, or ask the customer for more details."/>
+                    <p t-if="state.data.missing_info" class="sr-note">
+                        Ask the customer: <t t-esc="state.data.missing_info"/>
+                    </p>
+                    <p t-if="state.data.notice and state.data.matches.length" class="sr-note"
+                       t-esc="state.data.notice"/>
+                    <p class="sr-note">Edit before sending. It goes to the customer by email only when you send it.</p>
+                </section>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-att-disabled="state.loading or !state.draft"
+                        t-on-click="insert">Insert into reply</button>
+                <button class="btn btn-secondary" t-att-disabled="state.loading or !state.draft"
+                        t-on-click="copy">Copy</button>
+                <button class="btn btn-secondary" t-att-disabled="state.loading"
+                        t-on-click="() => this.load()">
+                    <i class="ri-refresh-line me-1"/>Refresh
+                </button>
+                <button class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+
+</templates>

@@ -506,10 +506,6 @@ export class MenuSideBar extends Component {
         this.menuService.selectMenu(menu)
     }
 
-    get recentApps() {
-        return session.recent_app;
-    }
-
     getMenus() {
         if (this.state.isApp) {
             return this.menuService.getApps()

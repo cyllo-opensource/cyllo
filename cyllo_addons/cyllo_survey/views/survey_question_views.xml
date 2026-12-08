@@ -7,6 +7,15 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='question_type']" position="after">
                 <field name="upload_max_size_kb" invisible="question_type != 'upload'"/>
+                <div invisible="question_type != 'upload' or scoring_type == 'no_scoring'">
+                    <label for="is_scored_question" string="Scored"/>
+                    <field name="is_scored_question" nolabel="1"/>
+                    <div invisible="not is_scored_question" class="mt-2">
+                        <label for="answer_score" string="Maximum Score"/>
+                        <field name="answer_score" class="oe_inline" nolabel="1"/>
+                        <span>Points</span>
+                    </div>
+                </div>
             </xpath>
             <xpath expr="//div[hasclass('o_preview_questions')]" position="inside">
                 <div invisible="question_type != 'upload'">

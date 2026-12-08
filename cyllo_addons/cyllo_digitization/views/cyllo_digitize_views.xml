@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_cyllo_digitize_form" model="ir.ui.view">
+        <field name="name">view.cyllo.digitize.form</field>
+        <field name="model">cyllo.digitize</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <field name="model_name" invisible="1"/>
+                    <field name="field_configs" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="model_id"
+                                   options="{'no_create': True, 'no_open': True, 'no_quick_create': True}"
+                                   required="1"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   options="{'no_create': True}"
+                                   placeholder="All Companies (Global)"/>
+                            <field name="max_size"/>
+                        </group>
+                        <group>
+                            <field name="model_description"
+                                   placeholder="Provide a simple description about the selected model"/>
+                            <field name="use_email_alias" />
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Fields to Extract" name="fields_to_extract" invisible="not model_id">
+                            <div class="d-flex justify-content-between align-items-center mb-2 pb-1">
+                                <span class="text-muted small">
+                                    <i class="fa fa-info-circle me-1"/>Select the fields to be extracted by AI from the document. Click on any field tag to configure rules.
+                                </span>
+                                <button name="action_show_field_schema"
+                                        string="Show Field Schema"
+                                        type="object"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        icon="fa-code"/>
+                            </div>
+                            <field name="field_paths"
+                                   widget="model_field_multi_selector"
+                                   options="{'model_field': 'model_name'}"
+                                   class="w-100 d-block"
+                                   nolabel="1"/>
+                        </page>
+                        <page string="Email Digitization" name="email_digitization" invisible="not use_email_alias">
+                            <group>
+                                <group string="Incoming Mail Settings">
+                                    <label for="alias_name" string="Email Alias"/>
+                                    <div name="alias_def">
+                                        <field name="alias_id" string="Email Alias" class="oe_read_only" required="0"/>
+                                        <div class="oe_edit_only" name="edit_alias" dir="ltr">
+                                            <field name="alias_name" class="oe_inline" placeholder="e.g. bills"/>@
+                                             <field name="alias_domain_id" class="oe_inline" placeholder="e.g. mycompany.com"
+                                                   options="{'no_create': True, 'no_open': True}"/>
+                                        </div>
+                                    </div>
+                                </group>
+                                <group string="Extraction &amp; Processing Options">
+                                    <field name="email_source_preference" widget="radio"/>
+                                </group>
+                            </group>
+                            <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                                <div class="text-muted small">
+                                    <i class="fa fa-info-circle me-1"/>
+                                    Send emails with PDF documents, Excel spreadsheets (.xlsx, .xls), CSVs, or images to this alias.
+                                    The AI automatically extracts data from the email body and/or attachments and creates the corresponding record.
+                                </div>
+                                <button name="action_test_email_digitization"
+                                        string="Test Email Digitization"
+                                        type="object"
+                                        class="btn btn-outline-primary btn-sm"
+                                        icon="fa-paper-plane"/>
+                            </div>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_cyllo_digitize_tree" model="ir.ui.view">
+        <field name="name">view.cyllo.digitize.tree</field>
+        <field name="model">cyllo.digitize</field>
+        <field name="arch" type="xml">
+            <tree string="Digitization Configurations">
+                <field name="name"/>
+                <field name="model_id"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+                <field name="use_email_alias" string="Email Digitization" widget="boolean_toggle" optional="show"/>
+                <field name="alias_email" string="Alias Email" optional="show"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_cyllo_digitize_search" model="ir.ui.view">
+        <field name="name">view.cyllo.digitize.search</field>
+        <field name="model">cyllo.digitize</field>
+        <field name="arch" type="xml">
+            <search string="Search Digitization Configurations">
+                <field name="name"/>
+                <field name="model_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <filter string="Active" name="active" domain="[('active', '=', True)]"/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter string="Email Enabled" name="email_enabled" domain="[('use_email_alias', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Model" name="group_model" context="{'group_by': 'model_id'}"/>
+                    <filter string="Company" name="group_company" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_view_cyllo_digitize" model="ir.actions.act_window">
+        <field name="name">Cyllo Digitize</field>
+        <field name="res_model">cyllo.digitize</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_cyllo_digitize_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create a Digitization Configuration
+            </p>
+            <p>
+                Configure models and fields to automatically extract and digitize records from documents and images.
+            </p>
+        </field>
+    </record>
+    <menuitem id="menu_cyllo_digitization_root" name="Cyllo Digitization"
+              groups="cyllo_digitization.group_cyllo_digitize_manager"
+              sequence="10" web_icon="cyllo_digitization,static/description/cyllo_digitization.svg"/>
+    <menuitem id="menu_cyllo_digitize" name="Digitize"
+              parent="menu_cyllo_digitization_root"
+              action="action_view_cyllo_digitize"
+              sequence="10"/>
+</odoo>

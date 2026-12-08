@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="cyllo_ai_workflow.WorkflowConfirmCard">
+        <div class="o_cyllo_wf_confirm">
+            <div class="wfc-head">
+                <i class="ri-flow-chart wfc-icon"/>
+                <div class="wfc-title" t-esc="title"/>
+            </div>
+
+            <t t-if="props.summary.mode === 'remove_action'">
+                <div class="wfc-row">
+                    <span class="wfc-key">Remove</span>
+                    <span>The <t t-esc="props.summary.action_type"/> node and its settings</span>
+                </div>
+            </t>
+            <t t-else="">
+                <div class="wfc-row">
+                    <span class="wfc-key">Model</span>
+                    <span t-esc="props.summary.model"/>
+                </div>
+                <div class="wfc-row">
+                    <span class="wfc-key">When</span>
+                    <span t-esc="props.summary.trigger"/>
+                </div>
+                <div t-if="props.summary.conditions.length" class="wfc-row">
+                    <span class="wfc-key">Only if</span>
+                    <ul class="wfc-list">
+                        <li t-foreach="props.summary.conditions" t-as="condition" t-key="condition_index"
+                            t-esc="condition"/>
+                    </ul>
+                </div>
+                <div class="wfc-key wfc-actions-title">Then</div>
+                <div t-foreach="props.summary.actions" t-as="action" t-key="action_index" class="wfc-action">
+                    <div class="wfc-action-head">
+                        <span class="wfc-chip" t-esc="action.type"/>
+                        <span class="wfc-action-label" t-esc="action.label"/>
+                    </div>
+                    <div t-foreach="action.details" t-as="line" t-key="line_index" class="wfc-detail"
+                         t-esc="line"/>
+                </div>
+            </t>
+
+            <div t-if="props.summary.notes and props.summary.notes.length" class="wfc-notes">
+                <div t-foreach="props.summary.notes" t-as="note" t-key="note_index" class="wfc-note">
+                    <i class="ri-information-line"/> <t t-esc="note"/>
+                </div>
+            </div>
+            <div t-if="state.error" class="wfc-error" t-esc="state.error"/>
+            <div t-if="canAnswer" class="wfc-buttons">
+                <button class="btn btn-primary btn-sm" t-on-click="confirm">Confirm</button>
+                <button class="btn btn-secondary btn-sm" t-on-click="cancel">Cancel</button>
+            </div>
+            <div t-elif="state.busy" class="wfc-status">
+                <span class="spinner-border spinner-border-sm" role="status"/> Creating the workflow…
+            </div>
+            <div t-elif="state.status === 'confirmed'" class="wfc-status wfc-status-ok">
+                <i class="ri-check-line"/> Confirmed
+            </div>
+            <div t-elif="state.status === 'cancelled'" class="wfc-status">
+                <i class="ri-close-line"/> Cancelled, nothing was changed
+            </div>
+            <div t-elif="state.status === 'replaced'" class="wfc-status">
+                <i class="ri-arrow-down-line"/> Replaced by the newer card below, nothing was changed
+            </div>
+        </div>
+    </t>
+
+</templates>

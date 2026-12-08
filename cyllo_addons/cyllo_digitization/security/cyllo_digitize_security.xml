@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_cyllo_digitization" model="ir.module.category">
+        <field name="name">Digitization</field>
+        <field name="description">Access rights for Cyllo Digitization.</field>
+        <field name="sequence">25</field>
+    </record>
+
+    <record id="group_cyllo_digitize_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="category_id" ref="module_category_cyllo_digitization"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="group_cyllo_digitize_manager" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="category_id" ref="module_category_cyllo_digitization"/>
+        <field name="implied_ids" eval="[(4, ref('group_cyllo_digitize_user'))]"/>
+        <field name="users" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+
+    <data noupdate="1">
+        <record id="rule_cyllo_digitize_company" model="ir.rule">
+            <field name="name">Digitization Configuration Multi-Company</field>
+            <field name="model_id" ref="model_cyllo_digitize"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        </record>
+    </data>
+</odoo>

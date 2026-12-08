@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cyllo_digitization.KeywordTagsField">
+        <div class="cyllo-keywords-container o_tags_input d-flex flex-wrap align-items-center gap-1 w-100 cursor-text"
+             t-att-class="{ 'opacity-75': props.readonly }"
+             t-on-click="onContainerClick">
+            <!-- Tag Badges -->
+            <t t-foreach="tags" t-as="tag" t-key="tag">
+                <span class="badge rounded-pill bg-light text-dark border d-inline-flex align-items-center gap-1 py-1 px-2 shadow-xs cyllo-keyword-tag">
+                    <span class="cyllo-tag-text fw-normal" t-esc="tag"/>
+                    <t t-if="!props.readonly">
+                        <i class="fa fa-times text-muted cyllo-tag-remove cursor-pointer ms-1"
+                           role="button"
+                           title="Delete keyword"
+                           t-on-click.stop="() => this.removeTag(tag)"/>
+                    </t>
+                </span>
+            </t>
+
+            <!-- Inline Input -->
+            <t t-if="!props.readonly">
+                <input t-ref="input"
+                       type="text"
+                       class="cyllo-keyword-input flex-grow-1"
+                       t-model="state.inputValue"
+                       t-att-placeholder="tags.length ? '' : (props.placeholder || 'Type keyword and press Enter (e.g. Billed To, Customer, PO #)...')"
+                       t-on-keydown="onKeyDown"
+                       t-on-blur="onBlur"/>
+            </t>
+        </div>
+    </t>
+</templates>

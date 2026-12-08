@@ -28,6 +28,5 @@ class IrHttp(models.AbstractModel):
     def session_info(self):
         res = super(IrHttp, self).session_info()
         res['systray_pins'] = self.env.user.systray_pins or []
-        res["lang_count"] = self.env["res.lang"].search_count([])
         res['support_url'] = "https://www.cyllo.com/contact-us"
         return res

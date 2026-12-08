@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cyllo_digitize_field_config_form" model="ir.ui.view">
+        <field name="name">view.cyllo.digitize.field.config.form</field>
+        <field name="model">cyllo.digitize.field.config</field>
+        <field name="arch" type="xml">
+            <form string="Field Configuration">
+                <field name="digitize_id" invisible="1"/>
+                <field name="field_type" invisible="1"/>
+                <field name="relation_model" invisible="1"/>
+                <field name="relation_model_id" invisible="1"/>
+                <field name="ir_model_field_id" invisible="1"/>
+                <field name="has_code_default" invisible="1"/>
+                <field name="has_selection_records" invisible="1"/>
+
+                <group string="Default Value" invisible="has_code_default">
+                    <field name="default_char" string="Value"
+                           invisible="field_type in ('integer', 'float', 'monetary', 'boolean', 'date', 'datetime', 'selection', 'many2one', 'many2many', 'one2many')"
+                           placeholder="Enter default value..."/>
+                    <field name="default_integer" string="Value"
+                           invisible="field_type != 'integer'"
+                           placeholder="Enter default integer (e.g. 0, 1)..."/>
+                    <field name="default_float" string="Value"
+                           invisible="field_type not in ('float', 'monetary')"
+                           placeholder="Enter default number (e.g. 0.0)..."/>
+                    <field name="default_boolean" string="Value"
+                           invisible="field_type != 'boolean'"
+                           placeholder="Select default..."/>
+                    <field name="default_date" string="Value"
+                           invisible="field_type != 'date'"/>
+                    <field name="default_datetime" string="Value"
+                           invisible="field_type != 'datetime'"/>
+                    <field name="default_selection_id" string="Value"
+                           invisible="field_type != 'selection' or not has_selection_records"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="default_char_selection" string="Value"
+                           invisible="field_type != 'selection' or has_selection_records"
+                           placeholder="Enter selection key..."/>
+                    <field name="default_reference" string="Value"
+                           invisible="field_type not in ('many2one', 'many2many')"
+                           options="{'model_field': 'relation_model_id', 'hide_model': True}"
+                           placeholder="Select or create record..."/>
+                </group>
+
+                <group string="Record Creation" invisible="field_type not in ('many2one', 'many2many')">
+                    <field name="record_creation_mode" widget="radio" nolabel="1" colspan="2"/>
+                    <div class="text-muted small mt-2" colspan="2">
+                        <div class="mb-1"><span class="fw-semibold text-dark">Automatic:</span> Automatically creates missing records in the database.</div>
+                        <div class="mb-1"><span class="fw-semibold text-dark">Do Not Create:</span> Skips creating records when not found or matched, keeping the field empty.</div>
+                        <div><span class="fw-semibold text-dark">Cancel:</span> Blocks record creation if no value is found or matched in the database.</div>
+                    </div>
+                </group>
+
+                <group string="Keywords / Aliases">
+                    <field name="keywords" widget="keyword_tags"
+                           placeholder="Type keyword and press Enter (e.g. Billed To, Customer, PO #)..."
+                           nolabel="1" colspan="2" class="w-100"/>
+                </group>
+
+                <footer>
+                    <button name="action_save" string="Save" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_view_cyllo_digitize_field_config" model="ir.actions.act_window">
+        <field name="name">Configure Field</field>
+        <field name="res_model">cyllo.digitize.field.config</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_cyllo_digitize_field_config_form"/>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'medium'}</field>
+    </record>
+</odoo>
+

@@ -20,7 +20,7 @@
 #
 ##############################################################################
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class SurveyUserInput(models.Model):
@@ -71,6 +71,17 @@ class SurveyUserInputLine(models.Model):
         ondelete={'upload': 'cascade'})
     value_upload = fields.Binary('File answer', attachment=True)
     value_upload_name = fields.Char('File name')
+
+    @api.constrains('answer_score', 'answer_type', 'question_id')
+    def _check_upload_answer_score(self):
+        for line in self.filtered(lambda line: line.answer_type == 'upload'):
+            question = line.question_id
+            maximum_score = question.answer_score if question.is_scored_question else 0
+            if line.answer_score < 0 or line.answer_score > maximum_score:
+                raise ValidationError(_(
+                    'The score for an uploaded answer must be between 0 and the question maximum (%s).',
+                    maximum_score,
+                ))
 
     @api.depends('value_upload_name')
     def _compute_display_name(self):

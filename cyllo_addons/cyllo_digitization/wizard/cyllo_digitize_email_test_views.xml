@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cyllo_digitize_email_test_form" model="ir.ui.view">
+        <field name="name">view.cyllo.digitize.email.test.form</field>
+        <field name="model">cyllo.digitize.email.test</field>
+        <field name="arch" type="xml">
+            <form string="Test Email Digitization">
+                <field name="digitize_id" invisible="1"/>
+                <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa fa-info-circle fa-lg"/>
+                    <div>
+                        Simulate an incoming email with data in the body and/or attachments (PDF, Excel, Images).
+                        The AI will extract fields and create a new record for <strong><field name="digitize_id" readonly="1" options="{'no_open': True}" class="d-inline"/></strong>.
+                    </div>
+                </div>
+                <group>
+                    <group>
+                        <field name="email_from" placeholder="customer@example.com"/>
+                    </group>
+                    <group>
+                        <field name="subject" placeholder="e.g. PO #12345 - Office Supplies"/>
+                    </group>
+                </group>
+                <notebook>
+                    <page string="Email Body">
+                        <field name="body" placeholder="Type or paste the email body text here..."/>
+                    </page>
+                    <page string="Attachments (PDF, Excel, Images)">
+                        <div class="mb-2 text-muted small">
+                            <i class="fa fa-paperclip me-1"/>Upload sample files (.pdf, .xlsx, .xls, .csv, .png, .jpg, etc.) to simulate email attachments.
+                        </div>
+                        <field name="attachment_ids" widget="many2many_binary" string="Attach Files"/>
+                    </page>
+                </notebook>
+                <footer>
+                    <button name="action_test_digitize" string="Digitize Email" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_view_cyllo_digitize_email_test" model="ir.actions.act_window">
+        <field name="name">Test Email Digitization</field>
+        <field name="res_model">cyllo.digitize.email.test</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_cyllo_digitize_email_test_form"/>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'large'}</field>
+    </record>
+</odoo>

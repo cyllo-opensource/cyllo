@@ -29,7 +29,6 @@
     'maintainer': "Cyllo",
     'website': "https://www.cyllo.com",
     'depends': ['cyllo_base','product'],
-    'data': ['views/product_template_views.xml',],
     'assets': {
         'web.assets_backend': [
             '/cyllo_product_kanban/static/src/css/style.css',

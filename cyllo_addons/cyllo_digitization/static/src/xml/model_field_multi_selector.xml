@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cyllo_digitization.ModelFieldMultiSelector">
+        <div class="o_model_field_multi_selector w-100 py-1">
+            <!-- No model selected alert -->
+            <t t-if="!resModel">
+                <div class="alert alert-info mb-3" role="alert">
+                    <i class="fa fa-info-circle me-2"/>
+                    <span>Please select a <strong>Model</strong> first to choose fields for digitization.</span>
+                </div>
+            </t>
+            <t t-else="">
+                <!-- Action Buttons -->
+                <div t-if="!props.readonly" class="d-flex align-items-center gap-2 mb-3">
+                    <button type="button"
+                            class="btn btn-primary"
+                            t-on-click="(ev) => this.openFieldSelector(ev)">
+                        <i class="fa fa-plus-circle me-1"/>
+                        <span>Add Field</span>
+                    </button>
+                    <t t-if="hasSafeMissingRequired">
+                        <button type="button"
+                                class="btn btn-secondary"
+                                t-on-click="() => this.addAllRequired()"
+                                title="Add all missing direct required fields at once">
+                            <i class="fa fa-asterisk me-1 text-warning"/>
+                            <span>Add All Required</span>
+                        </button>
+                    </t>
+                    <t t-if="state.totalCount">
+                        <button type="button"
+                                class="btn btn-secondary"
+                                t-on-click="() => this.clearAll()"
+                                title="Clear all configured fields">
+                            <i class="fa fa-trash-o me-1"/>
+                            <span>Clear All</span>
+                        </button>
+                    </t>
+                </div>
+
+                <!-- Missing Required Fields Warning -->
+                <t t-if="state.missingRequired and state.missingRequired.length">
+                    <div class="alert alert-warning mb-3" role="alert">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="fa fa-exclamation-triangle"/>
+                            <strong>Missing Required Fields</strong>
+                        </div>
+                        <p class="mb-2 small">
+                            The following required fields are not yet added. Records may fail to create without them.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <t t-foreach="state.missingRequired" t-as="item" t-key="item.path">
+                                <t t-if="!props.readonly">
+                                    <button type="button"
+                                            class="btn required-field-pill rounded-pill d-inline-flex align-items-center gap-2 shadow-xs"
+                                            t-att-title="item.needsChildren ? ('Select child fields for ' + item.label) : ('Add ' + item.label)"
+                                            t-on-click="(ev) => item.needsChildren ? this.openFieldSelector(ev, item.path) : this.addRequiredField(item, ev)">
+                                        <span class="text-danger field-required-asterisk">*</span>
+                                        <span class="required-field-pill-label" t-esc="item.label"/>
+                                        <span t-if="item.sectionKey !== '__general__'"
+                                              class="required-field-pill-section small"
+                                              t-esc="'(' + item.sectionTitle + ')'"/>
+                                        <t t-if="item.needsChildren">
+                                            <span class="badge bg-warning text-dark px-2 py-0 rounded-pill small">
+                                                Needs sub-fields
+                                            </span>
+                                            <i class="fa fa-level-down required-field-pill-action text-primary"/>
+                                        </t>
+                                        <t t-else="">
+                                            <i class="fa fa-plus-circle required-field-pill-action text-primary"/>
+                                        </t>
+                                    </button>
+                                </t>
+                                <t t-else="">
+                                    <span class="required-field-pill rounded-pill d-inline-flex align-items-center gap-2 shadow-xs readonly"
+                                          t-att-title="item.sectionTitle + ' → ' + item.label">
+                                        <span class="text-danger field-required-asterisk">*</span>
+                                        <span class="required-field-pill-label" t-esc="item.label"/>
+                                        <span t-if="item.sectionKey !== '__general__'"
+                                              class="required-field-pill-section small"
+                                              t-esc="'(' + item.sectionTitle + ')'"/>
+                                        <t t-if="item.needsChildren">
+                                            <span class="badge bg-warning text-dark px-2 py-0 rounded-pill small">
+                                                Needs sub-fields
+                                            </span>
+                                        </t>
+                                    </span>
+                                </t>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Warning: Parent Fields Without Children -->
+                <t t-if="state.bareParentFields and state.bareParentFields.length">
+                    <div class="alert alert-warning mb-3" role="alert">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="fa fa-exclamation-triangle"/>
+                            <strong>Parent Fields Missing Sub-fields</strong>
+                            <span class="badge text-bg-warning rounded-pill">
+                                <t t-esc="state.bareParentFields.length"/>
+                            </span>
+                        </div>
+                        <p class="mb-2 small">
+                            The following relational field(s) have no sub-fields selected. <strong>They will not be included in the extraction schema and the AI won't use them</strong> because relational records require child fields (e.g., Product, Quantity, Unit Price):
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <t t-foreach="state.bareParentFields" t-as="item" t-key="item.fullPath">
+                                <div class="bare-parent-pill rounded-pill d-inline-flex align-items-center gap-2 shadow-xs"
+                                     t-att-title="item.label + ' has no sub-fields and will be excluded from AI extraction.'">
+                                    <i class="fa fa-exclamation-circle text-warning"/>
+                                    <span class="bare-parent-pill-label" t-esc="item.label"/>
+                                    <t t-if="!props.readonly">
+                                        <button type="button"
+                                                class="btn btn-sm btn-link p-0 text-primary ms-1 bare-parent-pill-action-btn d-inline-flex align-items-center gap-1"
+                                                title="Select child fields for this parent"
+                                                t-on-click="(ev) => this.openFieldSelector(ev, item.fullPath)">
+                                            <i class="fa fa-plus-circle"/>
+                                            <span>Add Sub-fields</span>
+                                        </button>
+                                        <i class="fa fa-times-circle bare-parent-remove-btn text-danger ms-1"
+                                           role="button"
+                                           title="Remove field"
+                                           t-on-click="() => this.removePath(item.fullPath)"/>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Structured Sections Container -->
+                <t t-if="state.sections and state.sections.length">
+                    <div class="field-groups-container w-100 d-flex flex-column gap-3">
+                        <t t-foreach="state.sections" t-as="section" t-key="section.key">
+                            <div class="field-group-card w-100 rounded-3 border bg-white shadow-xs p-3">
+                                <!-- Section Header -->
+                                <div class="field-group-header d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <t t-if="!props.readonly">
+                                            <button type="button"
+                                                    class="btn btn-link section-add-field-btn p-0 d-inline-flex align-items-center justify-content-center"
+                                                    t-on-click="(ev) => this.openFieldSelectorForSection(ev, section)"
+                                                    title="Add field to this section">
+                                                <i class="fa fa-plus-circle"/>
+                                            </button>
+                                        </t>
+                                        <span class="field-group-title fw-bold fs-6" t-esc="section.title"/>
+                                        <span t-if="section.isRequired"
+                                              class="badge rounded-pill required-section-badge px-2 py-1"
+                                              title="This relational field is required on the parent model">Required</span>
+                                        <t t-if="section.technicalName and isDebugMode">
+                                            <span class="section-tech-badge" t-esc="section.technicalName"/>
+                                        </t>
+                                        <t t-if="section.relationModel and isDebugMode">
+                                            <span class="section-model-badge" t-esc="section.relationModel"/>
+                                        </t>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <t t-if="!props.readonly">
+                                            <button type="button"
+                                                    class="btn btn-link section-remove-btn p-1 ms-1 d-inline-flex align-items-center justify-content-center"
+                                                    t-on-click="() => this.removeGroup(section.key)"
+                                                    title="Clear all fields in this section">
+                                                <i class="fa fa-trash-o"/>
+                                            </button>
+                                        </t>
+                                    </div>
+                                </div>
+
+                                <!-- Section Pills -->
+                                <div class="d-flex flex-wrap gap-2 align-items-center pt-1">
+                                    <t t-foreach="section.items" t-as="item" t-key="item.fullPath">
+                                        <div t-att-class="'field-tag rounded-pill py-1 px-3 d-inline-flex align-items-center gap-2 shadow-xs' + (item.isBareOne2many ? ' field-tag-warning' : '')"
+                                             t-att-title="item.isBareOne2many ? (item.label + ': No child fields selected. Excluded from AI extraction schema.') : (item.type || item.fullPath)"
+                                             t-on-click="() => this.onPillClick(item, section)">
+                                            <span t-if="item.isRequired" class="text-danger fw-bold field-required-asterisk" title="Required">*</span>
+                                            <span class="field-tag-label fw-medium" t-esc="item.label"/>
+                                            <span t-if="item.isBareOne2many"
+                                                  class="badge bg-warning text-dark px-1 py-0 rounded-pill small fw-semibold"
+                                                  title="Excluded from AI extraction: Please add child fields">
+                                                <i class="fa fa-exclamation-triangle me-1"/>No Children
+                                            </span>
+
+                                            <span t-if="isDebugMode" class="field-tag-path" t-esc="'(' + item.leafName + ')'"/>
+                                            <t t-if="!props.readonly">
+                                                <i class="fa fa-times-circle field-tag-remove ms-1"
+                                                   title="Remove field"
+                                                   t-on-click.stop="() => this.removePath(item.fullPath)"/>
+                                            </t>
+                                        </div>
+                                    </t>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+
+                <!-- Clean Empty State -->
+                <t t-else="">
+                    <div class="empty-state-box text-center py-4 px-3 rounded-3 border border-2 border-dashed bg-light-subtle">
+                        <div class="mb-2">
+                            <i class="fa fa-cubes opacity-50" style="font-size: 2.5rem; color: var(--primary, #9ea600);"/>
+                        </div>
+                        <h6 class="empty-state-title fw-semibold mb-1">No Fields Selected Yet</h6>
+                        <p class="text-muted small mb-3">
+                            Click <strong>Add Field</strong> to choose fields from <code><t t-esc="resModel"/></code> and its related models to extract from documents.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>
+
