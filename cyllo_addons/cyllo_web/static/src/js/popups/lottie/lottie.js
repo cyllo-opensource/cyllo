@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 import {Component, useRef, onWillStart, onMounted, onWillUnmount, xml } from "@odoo/owl";
+import {loadCylloLibs} from "@cyllo_base/js/cyllo_libs";
 
 export class LottieAnimation extends Component {
     setup() {
@@ -8,7 +9,8 @@ export class LottieAnimation extends Component {
         this.animation = null;
 
         onWillStart(async () => {
-            const response = await fetch(this.props.src);
+            // lottie-web used to be on every page (CDN); load it with the animation data.
+            const [response] = await Promise.all([fetch(this.props.src), loadCylloLibs("lottie")]);
             this.animationData = await response.json();
         });
 

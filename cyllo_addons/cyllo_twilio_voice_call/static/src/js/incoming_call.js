@@ -3,6 +3,7 @@ import { useService } from "@web/core/utils/hooks";
 import { Component, useState, useRef } from "@odoo/owl";
 import { jsonrpc } from "@web/core/network/rpc_service";
 import { _t } from "@web/core/l10n/translation";
+import { loadTwilioSdk } from "@cyllo_twilio_voice_call/js/twilio_sdk";
 
 var device;
 
@@ -45,7 +46,7 @@ export class FetchIncomingCall extends Component {
     }
     fetch_data() {
         var self = this;
-        return jsonrpc('/access/token', {})
+        return loadTwilioSdk().then(() => jsonrpc('/access/token', {}))
             .then(function(response) {
                 if (response.status === "configured" && response.token) {
                     device = new Twilio.Device(response.token, {

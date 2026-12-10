@@ -5,6 +5,7 @@ import { _t } from "@web/core/l10n/translation";
 import { jsonrpc } from "@web/core/network/rpc_service";
 import { RecentTab } from '@cyllo_twilio_voice_call/js/recent_tab'
 import { ContactTab } from '@cyllo_twilio_voice_call/js/contact_tab'
+import { loadTwilioSdk } from "@cyllo_twilio_voice_call/js/twilio_sdk";
 var device;
 
 export class DialPad extends Component {
@@ -60,8 +61,8 @@ export class DialPad extends Component {
      */
     fetch_data() {
         var self = this;
-        // Call the server to get a new token
-        return jsonrpc('/access/token', {})
+        // Call the server to get a new token (after loading the SDK on first use)
+        return loadTwilioSdk().then(() => jsonrpc('/access/token', {}))
             .then(function (response) {
                 if (response && response.status === "configured" && response.token) {
                     device = new Twilio.Device(response.token, {

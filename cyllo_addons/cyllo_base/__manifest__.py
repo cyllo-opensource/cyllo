@@ -63,7 +63,6 @@
             '/cyllo_base/static/src/js/base_xlsx/cyllo_base_xlsx.js',
             '/cyllo_base/static/src/js/journal_dashboard_graph/*.js',
             '/cyllo_base/static/description/icon.svg',
-            'https://cdn.jsdelivr.net/npm/@johanaarstein/dotlottie-player@1.5.23/dist/index.min.js'
         ],
 
         'web.assets_frontend': [

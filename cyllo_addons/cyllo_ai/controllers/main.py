@@ -284,13 +284,18 @@ class ChatBotController(Controller):
         return {'id': new_record.id, 'title': title}
 
     @http.route('/chatbot/get_conversation', type='json', auth='user')
-    def get_conversation(self, session_id, company_id=None):
+    def get_conversation(self, session_id, company_id=None, company_ids=None):
         """
         Retrieve the conversation history for a specific session.
 
         :param session_id: Session identifier
+        :param company_ids: company id(s) sent by the chatbot web client
+        :param company_id: legacy alias of company_ids
         :return: List of conversation dictionaries
         """
+        # The web client sends `company_ids`; without this parameter Odoo dropped
+        # it (logging a warning on every page) and the company filter was lost.
+        company_id = company_ids if company_ids is not None else company_id
         if company_id and not isinstance(company_id, list):
             company_ids = [company_id]
         else:

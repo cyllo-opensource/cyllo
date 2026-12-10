@@ -11,12 +11,6 @@ import { registry } from "@web/core/registry";
 import { clearUncommittedChanges } from "@web/webclient/actions/action_service";
 import { FALLBACK_APP_ICON_HTML } from "@cyllo_base/js/svg_icon_cache";
 
-// Cyllo Studio's own menu editor rail. Moved here from cyllo_base — regular
-// (non-Studio) app navigation now uses the simpler rail in
-// cyllo_base/js/sidebar.js instead. StudioMenuSideBar (studio_menu_sidebar.js)
-// extends this class and inherits cyllo_studio.MenuSideBarNew; it renders
-// explicitly inside studio_wrapper.xml, not via any global ActionContainer
-// injection.
 export class MenuSideBar extends Component {
     setup() {
         super.setup();
@@ -48,7 +42,6 @@ export class MenuSideBar extends Component {
         let isSidebarOn = localStorage.getItem('isSidebarOn');
         this.isSidebarOnBoolean = (isSidebarOn === null || isSidebarOn === 'true');
         this.state = useState({
-            pinnedMenu: session.pinned_menu,
             isSidebarOn: this.isSidebarOnBoolean,
             isApp: !parseInt(localStorage.getItem('cy_selected_app')),
             currentSelectedApp: parseInt(localStorage.getItem('cy_selected_app')) || false,
@@ -434,20 +427,6 @@ export class MenuSideBar extends Component {
             } else {
                 localStorage.setItem("cy_selected_menu", id || false)
                 this.setCurrentSelectedMenu(id || false)
-                if (id && name) {
-                    let ids = this.recentApps.map(res => res["app_id"])
-                    if (!ids.includes(id)) {
-                        session.recent_app.unshift({
-                            'app_id': id,
-                            'name': name
-                        });
-                        session.recent_app.pop();
-                        this.orm.create("recent.apps", [{
-                            'app_id': id,
-                            'user_id': session.uid,
-                        }]);
-                    }
-                }
             }
             const openedWidget = this.syncActiveMenu(id, isApp, true)
             if (openedWidget) {
@@ -469,41 +448,6 @@ export class MenuSideBar extends Component {
 
     setCurrentSelectedMenu(val) {
         this.state.currentSelectedMenu = val
-    }
-
-    onPin(id, name) {
-        if (id && name) {
-            if (!this.state.pinnedMenu.map(res => res["app_id"]).includes(id)) {
-                this.state.pinnedMenu.unshift({
-                    'app_id': id,
-                    'name': name
-                })
-                this.orm.create("pinned.menu", [{
-                    'app_id': id,
-                    'user_id': session.uid,
-                }]);
-            }
-        }
-        var activeContextMenu = this.cyLeftSidebar.el.querySelectorAll('.context-menu[style="display: block;"]')
-        activeContextMenu.forEach((menu) => {
-            menu.style.display = 'none'
-        })
-    }
-
-    onUnpin(id) {
-        if (id) {
-            this.state.pinnedMenu = this.state.pinnedMenu.filter(res => res["app_id"] != id)
-            this.orm.call("pinned.menu", "unpin_menu", [id])
-        }
-        var activeContextMenu = this.cyLeftSidebar.el.querySelectorAll('.context-menu[style="display: block;"]')
-        activeContextMenu.forEach((menu) => {
-            menu.style.display = 'none'
-        })
-    }
-
-    onClickMenuRecent(menuId) {
-        let menu = this.menuService.getMenuAsTree(menuId)
-        this.menuService.selectMenu(menu)
     }
 
     getMenus() {
@@ -539,11 +483,7 @@ export class MenuSideBar extends Component {
         const menuId = `#menu${ch_menu.id}`;
         this.cyLeftSidebar.el.querySelectorAll('.cy_active_menu').forEach(menu => menu.classList.remove('cy_active_menu'));
         this.cyLeftSidebar.el.querySelector(menuId).classList.add('cy_active_menu');
-        if (ch_menu.app_id) {
-            this.onClickMenuRecent(ch_menu.app_id)
-        } else {
-            this.onClickMenu(ch_menu.id, false, ch_menu.name)
-        }
+        this.onClickMenu(ch_menu.id, false, ch_menu.name)
     }
 }
 

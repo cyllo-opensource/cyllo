@@ -6,6 +6,7 @@ import {ThemeMaker} from "../theme_maker";
 import {SelectUser} from "./components/select_user";
 import {useService} from "@web/core/utils/hooks";
 import {chatHistory} from "./chatHistory";
+import {loadAnalyticsLibs} from "../analytics_libs";
 import {ChatThread, scrollToView, setStringByLetter} from "./components/chatThread"
 import { _t } from "@web/core/l10n/translation";
 
@@ -147,7 +148,12 @@ export class ExplainAIModal extends Component {
         theme_maker.getTheme()
         onWillStart(async () => {
             const {query} = this.props.options
-            this.state.data = await this.orm.call("dashboard.config", "sql_execute", [query])
+            // markdown-it (used here and in ChatThread) used to be a CDN file on every page.
+            const [data] = await Promise.all([
+                this.orm.call("dashboard.config", "sql_execute", [query]),
+                loadAnalyticsLibs("markdownit"),
+            ])
+            this.state.data = data
         })
         onMounted(async () => {
             this.state.explanation = await this.explainWithAi()

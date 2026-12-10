@@ -49,7 +49,6 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js',
             'cyllo_dashboard/static/src/js/dashboard_kpi.js',
             'cyllo_dashboard/static/src/js/banner_crop_dialog.js',
             'cyllo_dashboard/static/src/js/cyllo_dashboard.js',

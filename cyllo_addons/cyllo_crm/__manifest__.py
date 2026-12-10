@@ -61,8 +61,6 @@
             'cyllo_crm/static/src/css/dashboard_style.css',
             'cyllo_crm/static/src/js/dashboard.js',
             'cyllo_crm/static/src/xml/dashboard.xml',
-            'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-            'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
         ],
     },
     'demo': [

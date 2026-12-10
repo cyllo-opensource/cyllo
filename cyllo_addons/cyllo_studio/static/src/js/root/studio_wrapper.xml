@@ -1,7 +1,15 @@
 <templates id="template" xml:space="preserve">
     <t t-name="cyllo_studio.StudioWrapper">
-        <div class="d-flex" style="height: calc(100dvh - 84px);">
-            <div class="d-flex gap-2 w-100">
+        <div class="d-flex flex-column cy-studio cy-studio-shell" style="height: calc(100dvh - 84px);">
+            <div class="cy-studio-topbar d-flex align-items-center">
+                <StudioMenuSideBar/>
+                <button class="btn btn-danger cy-studio-exit"
+                        t-on-click="() => this.env.bus.trigger('STUDIO_EXIT')">
+                    <i class="ri-logout-box-r-line"/>
+                    Exit
+                </button>
+            </div>
+            <div class="d-flex gap-2 w-100 cy-studio-main">
                 <div class="cy-studio overflow-hidden">
                     <div t-if="props.info?.componentProps?.action?.tag == 'report_view'" class="cy-window-view d-flex gap-2 py-2 ps-3">
                         <t class="st-breadcrumbs" style="display: flex;">
@@ -25,8 +33,8 @@
                         </t>
                     </div>
                     <div class="o_action_manager d-flex position-relative">
-                        <StudioMenuSideBar/>
                         <div class="d-flex flex-column" style="flex: 1; min-width: 0; min-height: 0;">
+                            <CylloNavBar t-props="props.viewProps"/>
                             <div class="d-flex justify-content-end h-100" style="min-height: 0;">
                                 <div t-if="props.info and props.info?.componentProps?.action ||
                                 props.info and props.info?.componentProps?.type == 'hierarchy' ||

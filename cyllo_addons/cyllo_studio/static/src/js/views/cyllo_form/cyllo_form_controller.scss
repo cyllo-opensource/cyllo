@@ -1,4 +1,5 @@
-.o_form_view_container {
+/* Studio layout adjustments must not leak into ordinary form views. */
+.cy-studio .o_form_view_container {
     .o_control_panel {
         padding-top: 0px !important;
         padding-bottom: 0px !important;
@@ -8,14 +9,51 @@
 
     }
 
-    .o_control_panel_main .o_control_panel_actions {
-        margin-top: 0px !important;
+    .o_form_statusbar {
+        margin-top: 16px !important;
+    }
 
-        .o-form-buttonbox .oe_stat_button {
-            height: 100% !important;
-            min-height: 50px !important;
-            align-self: stretch !important;
+    .o_control_panel_main {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+        grid-template-areas: none !important;
+        align-items: center !important;
+    }
+
+    .o_control_panel_main > .o_control_panel_breadcrumbs {
+        display: flex !important;
+        grid-column: 1 !important;
+        grid-row: 1 !important;
+        align-items: center;
+        min-width: 0 !important;
+    }
+
+    .o_control_panel_main > .o_control_panel_actions {
+        grid-column: 2 !important;
+        /* Core's `grid-area: act` otherwise puts the actions on a second
+           row, creating a large empty band above the smart button. */
+        grid-row: 1 !important;
+        margin: 0 !important;
+        min-width: 0 !important;
+        justify-content: center !important;
+
+        .o-form-buttonbox {
+            margin: 0 auto !important;
+            justify-content: center !important;
+
+            .oe_stat_button {
+                height: 100% !important;
+                min-height: 50px !important;
+                align-self: stretch !important;
+            }
         }
+    }
+
+    .o_control_panel_main > .o_control_panel_navigation {
+        grid-column: 3 !important;
+        grid-row: 1 !important;
+        justify-content: flex-end !important;
+        min-width: 0 !important;
     }
 }
 
@@ -26,7 +64,7 @@
     }
 }
 
-.o-checkbox {
+.cy-studio .o-checkbox {
     pointer-events: none !important;
 }
 
@@ -50,11 +88,10 @@ div.ribbon[cy-xpath] {
     pointer-events: auto !important;
 }
 
-.o-mail-ChatterContainer.o-aside,
-.o-mail-Form-chatter.o-aside {
+.cy-studio .o-mail-ChatterContainer.o-aside,
+.cy-studio .o-mail-Form-chatter.o-aside {
     margin-bottom: 16px;
 }
-
 
 div[name="time_cycle_manual"] {
     display: inline-flex;
@@ -148,4 +185,160 @@ div[name="delay_from"] {
     overflow: visible !important;
     visibility: visible !important;
 
+}
+
+
+.cy-studio .o_form_view_container .o_control_panel {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+    box-shadow: none;
+}
+
+.cy-studio .o_form_view .o_form_sheet_bg {
+    background: #ffffff;
+}
+
+.cy-studio .o_form_view .o_form_sheet {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.05);
+}
+
+.cy-studio .o_form_view .o_form_label,
+.cy-studio .o_form_view .o_group label {
+    color: #2a2a1f;
+}
+
+.cy-studio .o_form_view .o_form_statusbar {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn {
+    border-radius: 20px;
+    border-color: #e6e6da;
+    background: transparent;
+    color: #707060;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn-primary {
+    background: #f3f5d5;
+    border-color: #e0e5bd;
+    color: #5f6600;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn-primary:hover {
+    background: #eaefc5;
+    color: #5f6600;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn {
+    background: #f4f4ec;
+    border: 1px solid transparent;
+    color: #2a2a1f;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn:hover {
+    background: #e9e9dd;
+    color: #2a2a1f;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn-primary {
+    background: #9ea700;
+    border-color: #9ea700;
+    color: #ffffff;
+}
+
+.cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn-primary:hover {
+    background: #7d8500;
+    border-color: #7d8500;
+    color: #ffffff;
+}
+
+.cy-studio .o_form_view .btn-primary {
+    background-color: #9ea700;
+    border-color: #9ea700;
+}
+
+/* ============================================================
+   LIGHT STUDIO MODE — form canvas (additive only,
+   untouched — kept as an opt-in toggle; default now matches it)
+   ============================================================ */
+
+body.light-studio-mode .cy-studio .o_form_view_container .o_control_panel {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+    box-shadow: none;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_sheet_bg {
+    background: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_sheet {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.05);
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_label,
+body.light-studio-mode .cy-studio .o_form_view .o_group label {
+    color: #2a2a1f;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn {
+    border-radius: 20px;
+    border-color: #e6e6da;
+    background: transparent;
+    color: #707060;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn-primary {
+    background: #f3f5d5;
+    border-color: #e0e5bd;
+    color: #5f6600;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_status .btn-primary:hover {
+    background: #eaefc5;
+    color: #5f6600;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn {
+    background: #f4f4ec;
+    border: 1px solid transparent;
+    color: #2a2a1f;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn:hover {
+    background: #e9e9dd;
+    color: #2a2a1f;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn-primary {
+    background: #9ea700;
+    border-color: #9ea700;
+    color: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar .o_statusbar_buttons .btn-primary:hover {
+    background: #7d8500;
+    border-color: #7d8500;
+    color: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .btn-primary {
+    background-color: #9ea700;
+    border-color: #9ea700;
 }

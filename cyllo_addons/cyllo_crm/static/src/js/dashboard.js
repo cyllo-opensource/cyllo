@@ -1,7 +1,8 @@
 /** @odoo-module **/
 
-import {Component, useState, onMounted, useRef, useEffect} from "@odoo/owl";
+import {Component, useState, onMounted, onWillStart, useRef, useEffect} from "@odoo/owl";
 import {registry} from "@web/core/registry";
+import {loadCylloLibs} from "@cyllo_base/js/cyllo_libs";
 import {useService} from "@web/core/utils/hooks";
 import {formatCurrency} from "@web/core/currency";
 
@@ -99,6 +100,9 @@ export class CRMDashboard extends Component {
             },
             () => [this.state.hasLoaded, this.state.dataTick]
         );
+
+        // Chart.js is not on every page any more: load it before the charts render.
+        onWillStart(() => loadCylloLibs("chartjs"));
 
         onMounted(() => {
             this.loadInitialData();
@@ -1090,6 +1094,7 @@ export class CRMDashboard extends Component {
                 });
             });
 
+            await loadCylloLibs("html2canvas", "jspdf");
             const {jsPDF} = window.jspdf;
             const leads = this.revenueChartRef.el;
             const sales = this.pipelineChartRef.el;

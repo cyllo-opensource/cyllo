@@ -467,11 +467,14 @@ class Users(models.Model):
         :param user_id: ID of the user to perform cleanup for.
         """
         try:
-            users = self.env['res.users'].sudo().search([])
-            for user in users:
-                user.write({'first_time': True})
-            onboarding_menu = self.env.ref("cyllo_web.menu_action_first_time")
-            if onboarding_menu:
+            # Only write what actually changes: a write on ir.ui.menu clears the
+            # registry caches of every worker, so this must be a no-op once done.
+            users = self.env['res.users'].sudo().search([('first_time', '=', False)])
+            if users:
+                users.write({'first_time': True})
+            onboarding_menu = self.env.ref("cyllo_web.menu_action_first_time",
+                                           raise_if_not_found=False)
+            if onboarding_menu and onboarding_menu.active:
                 onboarding_menu.sudo().write({'active': False})
             return {'status': 'success'}
         except Exception as e:

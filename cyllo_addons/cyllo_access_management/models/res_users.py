@@ -65,6 +65,8 @@ class ResUsers(models.Model):
                     commands.append(fields.Command.unlink(group.id))
             if commands:
                 self.write({"groups_id": commands})
+            # profile membership drives the (cached) menu blacklist
+            self.env.registry.clear_cache()
         return res
 
     def _check_profile_management(self):

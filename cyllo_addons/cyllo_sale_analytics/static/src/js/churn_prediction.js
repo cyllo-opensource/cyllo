@@ -74,7 +74,7 @@ export class ChurnPredictionDashboard extends Component {
         useExternalListener(window, 'click', this.onOutsideClick, { capture: true });
 
         let defaultConfig = {
-            algorithm: 'xgboost',
+            algorithm: 'random_forest',
             cutoff: 80,
             fields: [
                 {name: 'sale_count', weight: 40, fixed: true},
@@ -291,7 +291,7 @@ export class ChurnPredictionDashboard extends Component {
 
     onDiscardConfig(ev) {
         if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-        // Reset to exactly xgboost, 80%, and 50/50 fields
+        // Reset to exactly random forest, 80%, and 50/50 fields
         this.state.config = JSON.parse(JSON.stringify(this.defaultConfig));
         this.renderChurnData();
         this.savedContext.saveManually(this.state, "state");

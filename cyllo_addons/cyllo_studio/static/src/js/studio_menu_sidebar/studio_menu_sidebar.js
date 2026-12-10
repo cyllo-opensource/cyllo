@@ -4,7 +4,8 @@ const {
     useState,
     useEffect,
     useRef,
-    onMounted
+    onMounted,
+    onWillDestroy
 } = owl;
 
 import {
@@ -41,13 +42,22 @@ export class StudioMenuSideBar extends MenuSideBar {
         onMounted(() => {
             this.MegaMenuDrag()
             this.state.MenuDraggable = true
+            this._onDocumentClick = (ev) => this.onDocumentClick(ev);
+            document.addEventListener('click', this._onDocumentClick, true);
+            this.closeOpenMenus();
+        })
+        onWillDestroy(() => {
+            if (this._onDocumentClick) {
+                document.removeEventListener('click', this._onDocumentClick, true);
+            }
         })
         useEffect(() => {
             if (this.state.MenuDraggable) {
                 this.MenuDrag()
                 this.state.MenuDraggable = false
             }
-        }, () => [this.state.MenuDraggable, this.state.CustomMenuDraggable])
+            this.initSubMenuDrag()
+        }, () => [this.state.MenuDraggable, this.state.CustomMenuDraggable, this.state.menus])
     }
     /**
      * Open the Cyllo Studio app creation dialog (stays in studio mode).
@@ -128,12 +138,180 @@ export class StudioMenuSideBar extends MenuSideBar {
         this.createDragulaConfig(SubMenuEl);
     }
 
+    /**
+     * Enables drag-and-drop for the items inside every open dropdown list.
+     * Each dropdown is its own Sortable so a child can be reordered within its
+     * parent (cross-parent moves are deliberately left to the edit dialog).
+     */
+    initSubMenuDrag() {
+        const root = this.cySubMenuDragRef?.el;
+        if (!root) {
+            return;
+        }
+        root.querySelectorAll('.accordion-collapse').forEach((list) => {
+            const existingSortable = Sortable.get(list);
+            if (existingSortable) {
+                existingSortable.destroy();
+            }
+            Sortable.create(list, {
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                handle: '.ri-drag-move-line',
+                // A single compound selector is required here: SortableJS only
+                // strips one leading ">" from the selector, so a comma-separated
+                // list with two ">" prefixes would never match.
+                draggable: '>[menu_id]',
+                onEnd: async (evt) => {
+                    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) {
+                        return;
+                    }
+                    await this.persistSubMenuOrder(evt.to);
+                },
+            });
+        });
+    }
+
+    /**
+     * Persists the order of one dropdown's menu entries.
+     * Submenu parents are rendered as a .menu-draggable row followed by their
+     * flyout <ul>; re-attach that <ul> after its row before reading the order.
+     */
+    async persistSubMenuOrder(list) {
+        if (!list) {
+            return;
+        }
+        Array.from(list.children).forEach((child) => {
+            if (!child.classList.contains('menu-draggable') || !child.getAttribute('menu_id')) {
+                return;
+            }
+            const menuId = child.getAttribute('menu_id');
+            const submenu = Array.from(list.children).find((el) => el.id === `app${menuId}`);
+            if (submenu && submenu.previousElementSibling !== child) {
+                child.insertAdjacentElement('afterend', submenu);
+            }
+        });
+
+        const items = Array.from(list.children).filter((el) =>
+            el.matches('li.nav-item[menu_id], .menu-draggable[menu_id]')
+        );
+        if (items.length < 2) {
+            return;
+        }
+        const MenuPosition = {};
+        items.forEach((el, index) => {
+            MenuPosition[index] = el.getAttribute('menu_id');
+        });
+        await this.rpc("/cyllo_studio/move/menuitem", {
+            method: 'move_menu',
+            args: [],
+            kwargs: { MenuPosition },
+        });
+        this.action.doAction("studio_reload");
+    }
+
+    /**
+     * Close any open top-bar dropdown when the user clicks outside the menu.
+     */
+    onDocumentClick(ev) {
+        const root = this.cyLeftSidebar?.el;
+        const menuBox = root?.querySelector('.cy-submenu-box');
+        if (!root || !menuBox) {
+            this.closeOpenMenus();
+            return;
+        }
+        const target = ev.target;
+        if (!menuBox.contains(target)) {
+            this.closeOpenMenus();
+            return;
+        }
+
+        const contextMenu = target.closest?.('.studio-context-menu');
+        if (contextMenu) {
+            const pencilTrigger = contextMenu.closest('[data-bs-toggle="collapse"]');
+            if (pencilTrigger) {
+                pencilTrigger.removeAttribute('data-bs-toggle');
+                setTimeout(() => pencilTrigger.setAttribute('data-bs-toggle', 'collapse'));
+            }
+            return;
+        }
+
+        const isCollapseTrigger = !!target.closest?.('[data-bs-toggle="collapse"]');
+        if (target.closest?.('.accordion-collapse.show')) {
+            if (!isCollapseTrigger && target.closest?.('li[menu_id]')) {
+                this.closeOpenMenus();
+            }
+            return;
+        }
+        if (isCollapseTrigger) {
+            // Top-level dropdowns are siblings. Close the others explicitly
+            // so a stale menu (e.g. To Invoice) cannot remain open next to
+            // the one the user just opened.
+            const trigger = target.closest('[data-bs-toggle="collapse"]');
+            if (!trigger.closest('.accordion-collapse')) {
+                this.closeOpenMenus(trigger.getAttribute('data-bs-target'));
+            }
+            return;
+        }
+        this.closeOpenMenus();
+    }
+
+    /**
+     * Collapse one open dropdown.
+     *
+     * Hiding through Bootstrap keeps its internal state in sync, so the next
+     * click re-opens the menu on the first try (stripping the class by hand
+     * leaves the instance thinking it is still shown). `hide()` is a no-op
+     * while an opening animation is still running, so in that case we wait
+     * for it to settle first.
+     */
+    hideCollapse(menu) {
+        const collapse = window.Collapse?.getInstance(menu);
+        if (!collapse) {
+            menu.classList.remove('show');
+            return;
+        }
+        if (collapse._isTransitioning) {
+            menu.addEventListener('shown.bs.collapse', () => collapse.hide(), { once: true });
+            return;
+        }
+        collapse.hide();
+    }
+
+    closeOpenMenus(exceptSelector = null) {
+        const root = this.cyLeftSidebar?.el;
+        if (!root) {
+            return;
+        }
+
+        root.querySelectorAll('.cy-submenu-box .accordion-collapse.show, .cy-submenu-box .accordion-collapse.collapsing').forEach((menu) => {
+            if (!exceptSelector || `#${menu.id}` !== exceptSelector) {
+                this.hideCollapse(menu);
+            }
+        });
+        root.querySelectorAll('.cy-submenu-box [data-bs-toggle="collapse"][aria-expanded="true"]').forEach((trigger) => {
+            if (!exceptSelector || trigger.getAttribute('data-bs-target') !== exceptSelector) {
+                trigger.classList.add('collapsed');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+
+    /**
+     * A menu dialog is taking over: dismiss every open dropdown, now and once
+     * more after the current click has finished propagating.
+     */
+    closeDropdownsForDialog() {
+        this.closeOpenMenus();
+        setTimeout(() => this.closeOpenMenus());
+    }
 
     /**
      * Opens the correct dialog for configuring parent or child menus
      * @param {Object} ParentMenu - The menu object being configured
      */
     ParentMenuCust(e, ParentMenu) {
+        this.closeDropdownsForDialog();
         if (ParentMenu.id != ParentMenu.appID) {
             this.dialogService.add(MenuConfigurationDialog, {
                 isParent: "children",
@@ -187,6 +365,7 @@ export class StudioMenuSideBar extends MenuSideBar {
                 notificationType: "warning",
             });
         }
+        this.closeDropdownsForDialog();
         this.dialogService.add(MenuCreationDialog, {
             isParent: "sibling",
             title: 'Menu Items Creation',
@@ -200,6 +379,7 @@ export class StudioMenuSideBar extends MenuSideBar {
      * Opens the dialog to configure a child menu item
      */
     ChildMenuCust(ch_menu, ParentMenu, menuChildren) {
+        this.closeDropdownsForDialog();
         this.dialogService.add(MenuConfigurationDialog, {
             isParent: "sibling",
             title: 'Menu Items Configuration',

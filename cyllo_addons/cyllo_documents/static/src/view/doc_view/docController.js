@@ -5,6 +5,7 @@ import {_t} from "@web/core/l10n/translation";
 import {useService} from "@web/core/utils/hooks";
 import {Dropdown} from "@web/core/dropdown/dropdown";
 import {DropdownItem} from "@web/core/dropdown/dropdown_item";
+import {loadCylloLibs} from "@cyllo_base/js/cyllo_libs";
 
 export class DocController extends KanbanController {
     static template = "docControllerView"
@@ -63,7 +64,8 @@ export class DocController extends KanbanController {
                 const fileName = selectedFile.name;
 
                 if (fileName.endsWith('.pdf')) {
-                    pdfjsLib.getDocument({data: byteArray}).promise.then((pdf) => {
+                    // pdf.js is loaded on demand (was a CDN file on every page)
+                    loadCylloLibs("pdfjs").then(() => pdfjsLib.getDocument({data: byteArray}).promise).then((pdf) => {
                         pdf.getPage(1).then((page) => {
                             const viewport = page.getViewport({scale: 1.0});
                             const canvas = document.createElement('canvas');

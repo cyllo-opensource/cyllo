@@ -23,6 +23,9 @@ import re
 import logging
 _logger = logging.getLogger(__name__)
 
+ANALYTIC_TIMEOUT_MS = 15000
+SQL_BANNED_MARKERS = (';', '--', '/*')
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
@@ -249,9 +252,19 @@ class DashboardConfig(models.Model):
 
     @api.model
     def sql_execute(self, sql):
-        """Execute SQL query"""
+        """Execute a read-only dashboard query in an isolated transaction."""
         try:
             if sql:
+                if not isinstance(sql, str):
+                    raise ValidationError("Dashboard query must be SQL text.")
+                stripped_sql = sql.lstrip()
+                if not re.match(r'(?is)^(SELECT|WITH)\b', stripped_sql):
+                    raise ValidationError("Only SELECT queries are allowed.")
+                for marker in SQL_BANNED_MARKERS:
+                    if marker in sql:
+                        raise ValidationError(
+                            "Dashboard queries cannot contain statement separators or SQL comments.")
+
                 # Resolve {selectedCurrency} before ANY processing.
                 # The stored `query` field may be stale, or the JS may pass
                 # the raw query directly — this is the guaranteed choke-point.
@@ -299,22 +312,21 @@ class DashboardConfig(models.Model):
                             flags=re.IGNORECASE,
                         )
                 new_query = before + after
-                _logger.info("============== EXECUTING DASHBOARD SQL ==============")
-                _logger.info(new_query)
-                
-                # Write to tmp file for raw debugging
-                with open('/tmp/dashboard_sql_debug.txt', 'w') as f:
-                    f.write(new_query + "\n\nPARAMS: " + str(params))
-                    
-                self.env.cr.execute(new_query, params)
-                res = self.env.cr.dictfetchall()
-                _logger.info("============== RESULT LENGTH: %s ==============", len(res))
+                # Keep arbitrary dashboard SQL away from the request's main
+                # transaction. PostgreSQL enforces read-only mode even if a
+                # query attempts a write, and the timeout bounds expensive SQL.
+                with self.env.registry.cursor() as cr:
+                    cr.rollback()
+                    cr.execute("SET TRANSACTION READ ONLY")
+                    cr.execute("SET LOCAL statement_timeout = %s", (ANALYTIC_TIMEOUT_MS,))
+                    cr.execute(new_query, params)
+                    res = cr.dictfetchall()
                 return res
             else:
                 return False
         except Exception as error:
-            self.env.cr.rollback()
-            return {"__query_error__": True, "message": str(error)}
+            _logger.warning("Dashboard query rejected or failed: %s", error)
+            return {"__query_error__": True, "message": "Query rejected or failed."}
 
     def save_position(self, vals):
         """Save the position of the graph in the dashboard (optimized)."""
@@ -488,12 +500,9 @@ class DashboardConfig(models.Model):
         self.env["bus.bus"]._sendone(channel, "notification", message)
 
     def process_query(self, sql):
-        """Method to process a SQL query."""
-        try:
-            self.env.cr.execute(sql)
-            return self.env.cr.dictfetchall()
-        except Exception as error:
-            return False
+        """Compatibility wrapper; all dashboard SQL uses the sandbox."""
+        result = self.sql_execute(sql)
+        return result if isinstance(result, list) else False
 
     @api.model
     def sql_execute_multi(self, queries_obj):

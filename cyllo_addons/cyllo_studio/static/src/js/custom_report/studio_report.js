@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from '@web/core/registry';
-import { Component, useRef, onMounted, onWillUnmount, useState, onWillStart, onPatched } from "@odoo/owl";
+import { Component, useRef, onMounted, onWillUnmount, useState, onWillStart, onPatched, status } from "@odoo/owl";
 import { StudioFieldSelectorPopover } from "@cyllo_studio/js/studio_field_selector_popover";
 import { useLoadFieldInfo } from "@web/core/model_field_selector/utils";
 import { useService } from "@web/core/utils/hooks";
@@ -161,6 +161,9 @@ export class EditReport extends Component {
 
         onWillStart(async () => {
             await loadJS("/web/static/lib/ace/ace.js");
+            if (status(this) === "destroyed") {
+                return;
+            }
             // Fetch company logo and info
             try {
                 let companyId = null;
@@ -186,11 +189,17 @@ export class EditReport extends Component {
             } catch (e) {
                 console.warn('[Cyllo Studio] Could not fetch company info:', e);
             }
+            if (status(this) === "destroyed") {
+                return;
+            }
             let companyId = null;
             if (!companyId) {
                 const companies = await this.orm.searchRead(
                     'res.company', [], ['id'], { limit: 1, order: 'id asc' }
                 );
+                if (status(this) === "destroyed") {
+                    return;
+                }
                 if (companies && companies.length > 0) {
                     companyId = companies[0].id;
                 }
@@ -316,6 +325,9 @@ export class EditReport extends Component {
                     console.warn('[Cyllo Studio] No template available – cannot fetch arch.');
                 } else {
                     const result = await this.rpc('/cyllo_studio/get_arch', { template });
+                    if (status(this) === "destroyed") {
+                        return;
+                    }
                     arch = (result && result.success) ? result.arch : '';
                     if (!result || !result.success) {
                         console.warn('[Cyllo Studio] get_arch failed:', result?.error);
@@ -339,7 +351,16 @@ export class EditReport extends Component {
 
             // The iframe load event will trigger onEditIframeLoad, which will set up Sortable.
             await this._fetchPreviewData();
-            requestAnimationFrame(() => this._applyPaperFormatToCanvas());
+            // Same race as onWillStart: don't poke at refs/iframe of a component
+            // the user has already navigated away from.
+            if (status(this) === "destroyed") {
+                return;
+            }
+            requestAnimationFrame(() => {
+                if (status(this) !== "destroyed") {
+                    this._applyPaperFormatToCanvas();
+                }
+            });
 
             // Render initial footer preview
             this._renderFooterPreview();
@@ -2826,6 +2847,11 @@ export class EditReport extends Component {
 
     onColumnWidthChange(index, ev) {
         this.state.tcm.columns[index].width = ev.target.value;
+    }
+
+    onManualRowsChange(ev) {
+        const rows = Number.parseInt(ev.target.value, 10);
+        this.state.tcm.manualRows = Number.isNaN(rows) ? 5 : Math.min(Math.max(rows, 1), 100);
     }
 
     // ── Modal confirm / cancel ───────────────────────────────────────────────

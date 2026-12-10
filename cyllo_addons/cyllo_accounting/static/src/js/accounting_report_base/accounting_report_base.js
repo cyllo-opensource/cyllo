@@ -1,6 +1,14 @@
 /** @odoo-module **/
 import { Component, onWillStart, useState, onWillUnmount, onWillDestroy } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { loadJS } from "@web/core/assets";
+
+// moment.js used to be a CDN file on every backend page; it is now a pinned copy in
+// this module, loaded by the financial reports (the only users of `moment` here).
+const MOMENT_URL = "/cyllo_accounting/static/lib/moment-2.30.1/moment.min.js";
+function loadMoment() {
+    return typeof window.moment === "function" ? Promise.resolve() : loadJS(MOMENT_URL);
+}
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { ReportDropdown } from "./reportDropdown";
@@ -87,7 +95,11 @@ export class AccountingReportBase extends Component {
         onWillStart(async () => {
             this.searchViewId = await this.orm.call("abstract.financial.report", "get_search_view", [])
         })
-        onWillStart(this.setInitialValues)
+        // setInitialValues() uses moment, so load it first (onWillStart hooks run in parallel)
+        onWillStart(async () => {
+            await loadMoment()
+            await this.setInitialValues()
+        })
         for (const report of REPORTS) { // Removes the opened lines if a new report is opened
             if (report !== this.reportName) {
                 this.saveContext.removeManually(report)

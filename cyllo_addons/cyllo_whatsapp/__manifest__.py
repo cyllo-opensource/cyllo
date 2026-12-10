@@ -54,8 +54,8 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://cdn.jsdelivr.net/npm/opus-media-recorder@latest/OpusMediaRecorder.umd.js',
-            'https://cdn.jsdelivr.net/npm/opus-media-recorder@latest/encoderWorker.umd.js',
+            'cyllo_whatsapp/static/src/lib/opus-media-recorder/OpusMediaRecorder.umd.js',
+            'cyllo_whatsapp/static/src/lib/opus-media-recorder/encoderWorker.umd.js',
             'cyllo_whatsapp/static/src/systray/*',
             'cyllo_whatsapp/static/src/chatter/*',
             'cyllo_whatsapp/static/src/css/*',

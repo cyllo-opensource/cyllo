@@ -10,6 +10,7 @@ import { AccountSettingsPanel } from "@cyllo_dashboard/js/account_settings_panel
 import { DashboardKpi } from "@cyllo_dashboard/js/dashboard_kpi";
 import { BannerCropDialog } from "@cyllo_dashboard/js/banner_crop_dialog";
 import { browser } from "@web/core/browser/browser";
+import { loadCylloLibs } from "@cyllo_base/js/cyllo_libs";
 
 const actionRegistry = registry.category("actions");
 
@@ -104,6 +105,8 @@ export class UserDashboard extends Component {
         document.addEventListener("keydown", this._onDashboardKeydown);
         this.getActivities();
         onWillStart(async () => {
+            // Chart.js is not on every page any more: load it before any chart renders.
+            await loadCylloLibs("chartjs");
             this.renderShortcuts();
             this.renderChats();
             this._subscribeChatBus();
@@ -132,7 +135,9 @@ export class UserDashboard extends Component {
             await this.orm.call('res.users', 'get_auto_edit_value').then((result) => {
                 this.state.autoEdit = result;
             });
-            await this.orm.call('res.users', 'clean_up_menus', [this.orm.user.userId]);
+            // Fire-and-forget: the server side is a no-op once onboarding is done,
+            // so the dashboard does not need to wait for it before rendering.
+            this.orm.call('res.users', 'clean_up_menus', [this.orm.user.userId]);
             const userBanner = await this.orm.searchRead(
                 "res.users",
                 [["id", "=", this.userId]],

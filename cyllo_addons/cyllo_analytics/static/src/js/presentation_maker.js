@@ -8,6 +8,7 @@ import { _t } from "@web/core/l10n/translation";
 import { GraphTile } from "./presentation/components/graph_tile"
 import { browser } from "@web/core/browser/browser";
 import { ThemeMaker } from "./theme_maker";
+import { loadAnalyticsLibs } from "./analytics_libs";
 import { useSaveContext } from "@cyllo_analytics/js/useSaveContext";
 import { Table } from "@cyllo_analytics/js/table/table";
 import { KpiSheetChart } from "@cyllo_analytics/js/kpi_sheet_chart";
@@ -15,24 +16,35 @@ import { KPI_SHEET_FIELDS, kpiSettingsFromSheet, fetchSheetStyling } from "@cyll
 import { resolveMeasures } from "./chart_maker";
 
 let isPlaying = false;
+let revealConfigured = false;
 
-try {
-    Reveal.configure({
-        keyboard: {
-            32: () => {
-                const playbackElement = document.querySelector(".playback");
-                if (playbackElement) {
-                    const clickEvent = new Event('click');
-                    isPlaying ? (isPlaying = false) : (isPlaying = true);
-                    if (isPlaying) {
-                        playbackElement.dispatchEvent(clickEvent);
+/**
+ * Space bar starts playback. This used to run at module load, when reveal.js was a
+ * CDN file on every page; it now runs once, after reveal.js is loaded on demand.
+ */
+function configureRevealKeyboard() {
+    if (revealConfigured) {
+        return;
+    }
+    revealConfigured = true;
+    try {
+        Reveal.configure({
+            keyboard: {
+                32: () => {
+                    const playbackElement = document.querySelector(".playback");
+                    if (playbackElement) {
+                        const clickEvent = new Event('click');
+                        isPlaying ? (isPlaying = false) : (isPlaying = true);
+                        if (isPlaying) {
+                            playbackElement.dispatchEvent(clickEvent);
+                        }
                     }
                 }
             }
-        }
-    });
-} catch {
-    console.warn("Internet connection is not available")
+        });
+    } catch {
+        console.warn("Reveal.js keyboard configuration failed")
+    }
 }
 
 class PresentationMaker extends Component {
@@ -91,8 +103,12 @@ class PresentationMaker extends Component {
             document.documentElement.style.cssText = this._rootStyleBefore;
         });
         onWillStart(async () => {
+            // reveal.js used to be a CDN file on every page; load it with the data.
+            const revealReady = loadAnalyticsLibs('reveal')
             this.state.darkMode = await this.orm.call('res.users', 'get_active', [])
             await this.fetchData()
+            await revealReady
+            configureRevealKeyboard()
             if (this.chartData.themeData && this.chartData.themeData.name) {
                 var theme_maker = new ThemeMaker(this.chartData.themeData)
                 theme_maker.getTheme()

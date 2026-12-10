@@ -103,6 +103,18 @@ configItemsRegistry.add("email_template", {
     }
 });
 
+configItemsRegistry.add("studio_ai", {
+    title: "Studio AI",
+    description: "Generate and customize views with AI prompts.",
+    icon: "ri-sparkling-2-line",
+    sequence: 60,
+    adminOnly: false,
+    requiresStudioAI: true,
+    async onClick(navbar) {
+        navbar.openStudioAI();
+    }
+});
+
 export class CylloNavBar extends NavBar {
     static template = "cyllo_studio.CylloNavBar";
     setup() {
@@ -113,6 +125,7 @@ export class CylloNavBar extends NavBar {
         this.dialogService = useService("dialog");
         this.menuService = useService("menu");
         this.notification = useService("notification");
+        useBus(this.env.bus, "STUDIO_EXIT", () => this.handleClose());
         
         const prevForm = this._readPrevForm();
         const configBc = this._readConfigBreadcrumb();
@@ -128,6 +141,7 @@ export class CylloNavBar extends NavBar {
             bcPrev: prevForm?.ModelName || "",
             bcField: prevForm?.FieldName || "",
             isSearchView: false,
+            studioAIInstalled: false,
             configBcActive: !!configBc,
             configBcPrev: configBc?.prev || "",
             configBcField: configBc?.field || "",
@@ -251,6 +265,7 @@ export class CylloNavBar extends NavBar {
     get configItems() {
         return registry.category("cyllo_studio.config_items")
             .getAll()
+            .filter((item) => !item.requiresStudioAI || this.state.studioAIInstalled)
             .sort((a, b) => (a.sequence || 99) - (b.sequence || 99));
     }
 

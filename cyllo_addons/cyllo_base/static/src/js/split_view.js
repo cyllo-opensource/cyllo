@@ -19,14 +19,7 @@ class SplitView extends Component {
         this.viewType = this.env.config.viewType;
         if (this.viewId !== undefined && this.viewType === 'list') {
             this.lastViewId = browser.localStorage.getItem('last_view_id');
-            if (String(this.lastViewId) !== String(this.viewId)) {
-                this.isSplitView = browser.localStorage.getItem(`is_split_view_${this.viewId}`) === 'true';
-                this.isSplitView = false;
-                browser.localStorage.setItem(`is_split_view_${this.env.config.viewId}`, this.isSplitView.toString());
-            }
-            else {
-                this.isSplitView = browser.localStorage.getItem(`is_split_view_${this.viewId}`) === 'true';
-            }
+            this.isSplitView = browser.localStorage.getItem(`is_split_view_${this.viewId}`) === 'true';
             browser.localStorage.setItem('last_view_id', this.viewId);
         }
         onMounted(async () => {
@@ -35,16 +28,10 @@ class SplitView extends Component {
                 pagerSplitElement.parentElement.classList.add('clicked-split');
                 pagerSplitElement.classList.add('split_icon');
             }
-            if (this.isSplitView === false) {
-                const modelName = this.env.searchModel?.resModel || this.env.config?.resModel || (window.location.href.includes('#') ? new URLSearchParams(window.location.href.split('#')[1]).get('model') : null);
-                if (modelName) {
-                    await this.orm.call("ir.model", "remove_split_view", [modelName]);
-                }
-            }
         })
     }
 
-    on_click_SplitView(ev) {
+    async on_click_SplitView(ev) {
         if (!this.isSplitView) {
             this.env.bus.trigger('split_view_selected_model');
             if (ev.target.children.length === 0) {
@@ -69,6 +56,10 @@ class SplitView extends Component {
             this.isSplitView = false;
             this.env.bus.trigger('split_view_close_clicked');
             this.env.bus.trigger('update_current_selected_id');
+            const modelName = this.env.searchModel?.resModel || this.env.config?.resModel;
+            if (modelName) {
+                await this.orm.call("ir.model", "remove_split_view", [modelName]);
+            }
             if (this.splitIconRef.el.offsetParent.querySelector('.o_content')?.style.display === 'flex') {
                 this.splitIconRef.el.offsetParent.querySelector('.o_content').style.display = ''
             }

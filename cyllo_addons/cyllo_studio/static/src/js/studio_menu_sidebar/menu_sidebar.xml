@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="cyllo_studio.MenuSideBarNew" owl="1">
-        <nav class="d-flex position-absolute top-0 cy-left-sidebar-nav"
-             t-attf-style="width: {{ state.isSidebarOn ? '16%' : state.isCollapseOn ? '70px' : '16%'}}"
-             t-ref="cy-left-sidebar">
-            <div class="cy-left-sidebar"
-                 t-attf-style="width: {{ state.isSidebarOn ? '100%' : ''}}; min-width:{{state.isCollapseOn ? '100%' : ''}};">
+        <nav class="d-flex cy-left-sidebar-nav" t-ref="cy-left-sidebar">
+            <div class="cy-left-sidebar">
                 <t t-if="state.isHomeActive">
                     <div class="ps-3 py-3" t-if="state.isSidebarOn">
                         <img src="/cyllo_base/static/src/img/Logo.svg"
@@ -39,26 +36,24 @@
                                t-att-data-tooltip-position="'right'"
                                t-on-click="() => { this.onClickMenu(app.id, true); this.resetSelectMenu();}">
                                 <t t-call="cyllo_base.AppIcon"/>
-                                <!-- App Name Display -->
-                                <t t-if="state.isSidebarOn" t-esc="app.name"/>
+                                <span class="cy-app-name" t-if="state.isSidebarOn" t-esc="app.name"/>
                             </a>
                         </li>
                     </t>
                 </ul>
             </div>
-            <div class="cy-submenu-box"
-                 t-attf-style="width: {{ state.isSidebarOn ? '0%' : '77%'}}; max-width:{{state.isCollapseOn ? '0%' : '77%'}};">
+            <div class="cy-submenu-box">
                 <div class="cy-submenu-logo">
                     <img src="/cyllo_base/static/src/img/Logo.svg"
                          style="height:38px;"/>
                 </div>
-                <ul class="nav flex-column cy-submenu-lists d-flex"
+                <ul class="nav cy-submenu-lists d-flex flex-row align-items-center"
                     id="accordionSidebar">
-                    <li class="nav-item mb-1">
-                        <a class="nav-link cy-sidebar-heading cy-sidebar-heading mt-0 w-100"
-                           href="#">
+                    <li class="nav-item mb-1 cy-app-chip-item prevent-drag">
+                        <span class="nav-link cy-sidebar-heading cy-app-chip mt-0"
+                              t-att-title="state.selectedAppName">
                             <t t-esc="state.selectedAppName"/>
-                        </a>
+                        </span>
                     </li>
                     <t t-foreach="this.state.menus" t-as="menu"
                        t-key="menu_index">
@@ -93,7 +88,6 @@
         <a class="nav-link d-flex align-items-center gap-2 cy-sidebar-nav position-relative w-100 justify-content-between cy-accordian collapsed"
            type="button"
            data-bs-toggle="collapse"
-           t-attf-class="{{menuId == 'recent_apps' ? 'menuId w-100 mb-1' : 'menuId'}}"
            t-att-data-bs-target="'#app'+menuId"
            t-attf-data-id="{{actionID}}">
             <i class="cy-icons" t-att-class="icon" t-if="icon"
@@ -109,7 +103,6 @@
             t-on-contextmenu="openContextMenu"
             t-att-data-bs-parent="parentId"
             class="accordion-collapse collapse accordion-bg nav flex-column"
-            t-att-class="children_ids.includes(state.currentSelectedMenu) ? 'show': ''"
             style="padding-left: 0px;">
             <t t-if="menuChildren">
                 <t t-foreach="menuChildren" t-as="ch_menu"
@@ -135,11 +128,7 @@
                             t-att-class="state.currentSelectedMenu == ch_menu.id ? 'cy_active_menu': ''">
                             <a class="nav-link d-flex align-items-center gap-2 cy-sidebar-nav w-100">
                                 <t t-esc="ch_menu.name"/>
-                                <t t-if="pin">
-                                    <t t-if="state.pinnedMenu.map(res => res['app_id']).includes(ch_menu.id)">
-                                        <i class="ri-pushpin-line"/>
-                                    </t>
-                                </t>
+
                                 <div class="context-menu position-absolute">
                                     <ul>
                                         <t t-set="isShortcutAdded"

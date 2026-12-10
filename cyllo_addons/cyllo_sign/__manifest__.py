@@ -52,7 +52,6 @@
             'cyllo_sign/static/src/js/main.js',
         ],
         "web.assets_backend": [
-            'https://cdn.jsdelivr.net/npm/pdfjs-dist/build/pdf.min.js',
             'cyllo_sign/static/src/css/cyllo_sign.css',
             'cyllo_sign/static/src/components/kanban_controller/kanban_renderer.js',
             'cyllo_sign/static/src/components/kanban_controller/kanban_controller.js',

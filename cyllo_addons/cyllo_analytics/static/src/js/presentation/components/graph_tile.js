@@ -76,7 +76,7 @@ export class GraphTile extends Component {
             const item = this.props.value || this.props.item
             if (item) {
                 this.setOptions(item)
-                this.options = await this.maker.makeGraphOptions()
+                this.options = await this.maker.makeGraphOptionsAsync()
                 this.addElement()
             }
         })
@@ -342,10 +342,10 @@ export class GraphTile extends Component {
     async reRender() {
         if (this.props.item?.type && RE_RENDER_GRAPHS.includes(this.props.item?.type)) {
             var params = this.props.themeColor ? {themeColor: this.props.themeColor} : {};
-            this.options = await this.maker.regenGraphOptions(params)
+            this.options = await this.maker.regenGraphOptionsAsync(params)
         } else {
             this.setOptions(this.props.value || this.props.item)
-            this.options = await this.maker.makeGraphOptions()
+            this.options = await this.maker.makeGraphOptionsAsync()
         }
         this.addElement()
     }
@@ -632,7 +632,7 @@ export class GraphTile extends Component {
                 this.state.hasData = Boolean(res?.length)
                 item.data = res; // Preserve data for re-renders on resize
                 this.setOptions(props)
-                this.options = await this.maker.makeGraphOptions()
+                this.options = await this.maker.makeGraphOptionsAsync()
                 this.addElement()
             } catch(err) {
                 console.error("GraphTile render error for:", item.name, err);

@@ -3,6 +3,14 @@
 import { registry } from "@web/core/registry";
 const { Component, useState, onMounted, onWillUnmount } = owl;
 import { useService } from "@web/core/utils/hooks";
+import { loadJS } from "@web/core/assets";
+
+// ScrollReveal (GPL-3.0 / commercial licence) used to be a CDN file on every backend
+// page; it is now loaded only when an order is accepted here. Pinned version.
+const SCROLLREVEAL_URL = "https://cdn.jsdelivr.net/npm/scrollreveal@4.0.0/dist/scrollreveal.min.js";
+function loadScrollReveal() {
+    return typeof window.ScrollReveal === "function" ? Promise.resolve() : loadJS(SCROLLREVEAL_URL);
+}
 
 const KS_EDGE_ZONE_PX = 70;
 const KS_EDGE_MARGIN_PX = 24;
@@ -753,7 +761,9 @@ class kitchen_screen_dashboard extends Component {
     accept_order(e) {
         if (!this.state.is_kitchen_cook) { return; }
         var input_id = $("#" + e.target.id).val();
-        ScrollReveal().reveal("#" + e.target.id, {
+        const revealSelector = "#" + e.target.id;
+        // decorative animation: load the library on first use, never block the action
+        loadScrollReveal().then(() => ScrollReveal().reveal(revealSelector, {
             delay: 1000,
             duration: 2000,
             opacity: 0,
@@ -761,7 +771,7 @@ class kitchen_screen_dashboard extends Component {
             origin: "top",
             reset: true,
             interval: 600,
-        });
+        })).catch(() => {});
         var self = this
         this.orm.call("pos.order", "order_progress_draft", [Number(input_id)])
         var current_order = this.state.order_details.filter((order) => order.id == input_id)

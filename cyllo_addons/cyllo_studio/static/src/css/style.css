@@ -3,6 +3,18 @@
 
 }
 
+.cy-studio .o_action_manager .o_action {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
+.cy-studio .o_action_manager .o_action > .o_content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+}
+
 .o_action_manager> :nth-child(2),
 .cy-left-sidebar-nav,
 .o_main_navbar.cy-top-navbar,
@@ -12,11 +24,11 @@
 }
 
 
-.o_action_manager .o_action {
+.cy-studio .o_action_manager .o_action {
     flex-direction: column;
 }
 
-.o_content>div {
+.cy-studio .o_content>div {
     box-shadow: rgba(0, 0, 0, 0.1) 0 1px 2px 0;
 }
 
@@ -31,7 +43,10 @@
 
 
 .cy-studio .cy-cp-new-record {
+    grid-area: mb;
+    justify-self: start;
     flex: 0 0 auto;
+    width: auto;
     white-space: nowrap;
 }
 
@@ -39,9 +54,38 @@
     padding: 10px 16px !important;
 }
 
+@media (min-width: 992px) {
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) {
+        padding: 6px 16px !important;
+    }
+
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) .o_control_panel_main {
+        grid-template-areas: "bc ind act nav";
+        align-items: center !important;
+    }
+
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) .cy-cp-new-record {
+        grid-area: bc;
+        align-self: center;
+        justify-self: start;
+    }
+
+    /* The real create button is intentionally hidden; make sure its wrapper
+       does not occupy a grid row (the Studio New button replaces it). */
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) .o_control_panel_main_buttons {
+        display: none !important;
+    }
+
+    /* The Studio navbar already owns the breadcrumb for these pages. */
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) .o_control_panel_breadcrumbs > .o_breadcrumb,
+    .cy-studio .o_control_panel:has(.cy-cp-new-record) .o_control_panel_breadcrumbs > span.me-auto {
+        display: none !important;
+    }
+}
+
 /* List View */
 
-.o_list_renderer .o_list_table {
+.cy-studio .o_list_renderer .o_list_table {
     width: 100%;
     max-width: inherit;
 }
@@ -52,7 +96,7 @@
     }
 }
 
-.o-mail-ChatterContainer {
+.cy-studio .o-mail-ChatterContainer {
     position: relative !important;
 }
 
@@ -72,18 +116,8 @@
 }
 
 .cy-studio .cy-left-sidebar {
-    height: calc(100dvh - 32px);
-
     .cy_dashboard_back-btn {
         padding: 1rem 1.5rem !important;
-    }
-}
-
-@media (min-width: 1099px) and (max-width: 1430px) {
-    .cy-left-sidebar:not(.cy-left-sidebar-absolute) {
-        width: 100% !important;
-        -webkit-transition: width 0.3s ease;
-        transition: width 0.3s ease;
     }
 }
 
@@ -360,7 +394,7 @@ body.cy-show-optional .cy-studio-optional {
 
 /* Form View */
 
-.o_form_view {
+.cy-studio .o_form_view {
     background: #fff;
 }
 
@@ -681,7 +715,7 @@ td.border-class-list {
     cursor: move;
 }
 
-div.cy-studio-kanban-border[data-drag="1"] {
+.cy-studio-kanban-border[data-drag="1"] {
     border-color: #9EA700;
 }
 
@@ -689,16 +723,12 @@ div.cy-studio-kanban-border[data-drag="1"] {
     border: 1px dashed #c3c686 !important;
 }
 
-div.cy-studio-kanban-border[data-drag="1"] {
-    border-color: #9EA700;
-}
-
-div[data-drag="1"]:empty {
+[data-drag="1"]:empty {
     background-color: #d8d9db !important;
     padding: 3px;
 }
 
-.modal div[data-drag="1"]:empty {
+.modal [data-drag="1"]:empty {
     background-color: transparent !important;
     padding: 0 !important;
 }
@@ -707,7 +737,7 @@ div[data-drag="1"]:empty {
     border-color: #9EA700 !important;
 }
 
-.o_setting_box .o_form_view .o_form_label {
+.cy-studio .o_setting_box .o_form_view .o_form_label {
     margin-left: 4%;
     margin-top: 1px;
 }
@@ -804,8 +834,259 @@ div[data-drag="1"]:empty {
     filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.15));
 }
 .cy-email-editor {
-    background: var(--body-bg);
+    background: var(--cy-studio-body-bg);
     position: fixed;
     inset: 0;
     z-index: 1040;
+}
+
+
+.cy-studio .o_action_manager > .d-flex.flex-column {
+    background: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.08);
+    /* Phase 2: the shell owns the outer gaps (top bar margin, pinned rail offset,
+       gap-2 before the properties panel), so the card no longer adds its own. */
+    margin: 0;
+}
+
+.cy-studio .o_content {
+    background: #ffffff;
+}
+
+.cy-studio .o_content > div {
+    box-shadow: none;
+}
+
+.cy-studio .o_action_manager > .d-flex.flex-column > .d-flex,
+.cy-studio .o_action_manager > .d-flex.flex-column > .d-flex > .position-relative {
+    background: #ffffff;
+}
+
+.cy-studio .o_control_panel {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+.cy-studio .o_form_view,
+.cy-studio .o_list_view,
+.cy-studio .o_kanban_view {
+    background: #ffffff;
+}
+
+.cy-studio .o_form_view .o_form_sheet {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.05);
+}
+
+.cy-studio .o_form_view .o_form_statusbar {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+.cy-studio .o_list_renderer .o_list_table {
+    background: #ffffff;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table thead th {
+    background: #ffffff;
+    color: #2a2a1f;
+    font-weight: 600;
+    border-bottom: 1px solid #e6e6da !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table tbody td {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6 !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table tbody tr:hover td {
+    background: #f8f9e6 !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) {
+    border-spacing: 6px 0 !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > thead > tr > th,
+.cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > tbody > tr > td {
+    border-left: 1px solid var(--border-color) !important;
+    border-right: 1px solid var(--border-color) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+.cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > thead > tr > th {
+    background: #f8f9fa !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+/* Style the statusbar button itself. Do not target .o_field_badge or .badge
+   here: .o_field_badge is the field wrapper around every list badge, so
+   giving it a background/border paints an extra pill around the badge. */
+.cy-studio .o_list_table .o_statusbar_status .o_arrow_button {
+    border-radius: 20px;
+    background: #f3f5d5;
+    color: #6b7300;
+    border: 1px solid #e0e5b0;
+    padding: 2px 9px;
+}
+
+.cy-studio .o_kanban_renderer {
+    background: #ffffff;
+}
+
+.cy-studio .o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost) {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.06);
+}
+
+.cy-studio .o_kanban_renderer .o_kanban_group {
+    background: #f6f6ee;
+    border-radius: 12px;
+}
+
+.cy-studio .o_kanban_renderer .o_kanban_group .o_kanban_header {
+    border-bottom: 1px solid #e6e6da;
+}
+
+.cy-studio .o_mail_ChatterContainer,
+.cy-studio .o-mail-ChatterContainer {
+    background: #ffffff;
+}
+
+/* ============================================================
+   LIGHT STUDIO MODE — canvas cards & view surfaces
+   Additive only; every selector is scoped to body.light-studio-mode.
+   Untouched — kept as an opt-in toggle; default now matches it.
+   ============================================================ */
+
+body.light-studio-mode .cy-studio {
+    background: #f2f2e8;
+    border-radius: 12px;
+}
+
+body.light-studio-mode .cy-studio .o_action_manager {
+    background: #f2f2e8;
+}
+
+body.light-studio-mode .cy-studio .o_action_manager > .d-flex.flex-column {
+    background: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.08);
+    margin: 8px 8px 8px 0;
+}
+
+body.light-studio-mode .cy-studio .o_content {
+    background: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_content > div {
+    box-shadow: none;
+}
+
+body.light-studio-mode .cy-studio .o_action_manager > .d-flex.flex-column > .d-flex,
+body.light-studio-mode .cy-studio .o_action_manager > .d-flex.flex-column > .d-flex > .position-relative {
+    background: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_control_panel {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+body.light-studio-mode .cy-studio .o_form_view,
+body.light-studio-mode .cy-studio .o_list_view,
+body.light-studio-mode .cy-studio .o_kanban_view {
+    background: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_sheet {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.05);
+}
+
+body.light-studio-mode .cy-studio .o_form_view .o_form_statusbar {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table {
+    background: #ffffff;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table thead th {
+    background: #ffffff;
+    color: #2a2a1f;
+    font-weight: 600;
+    border-bottom: 1px solid #e6e6da !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table tbody td {
+    background: #ffffff;
+    border-bottom: 1px solid #f0f0e6 !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table tbody tr:hover td {
+    background: #f8f9e6 !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) {
+    border-spacing: 6px 0 !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > thead > tr > th,
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > tbody > tr > td {
+    border-left: 1px solid var(--border-color) !important;
+    border-right: 1px solid var(--border-color) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_renderer .o_list_table:has(.cy-thead-list) > thead > tr > th {
+    background: #f8f9fa !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+body.light-studio-mode .cy-studio .o_list_table .o_statusbar_status .o_arrow_button {
+    border-radius: 20px;
+    background: #f3f5d5;
+    color: #6b7300;
+    border: 1px solid #e0e5b0;
+    padding: 2px 9px;
+}
+
+body.light-studio-mode .cy-studio .o_kanban_renderer {
+    background: #ffffff;
+}
+
+body.light-studio-mode .cy-studio .o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost) {
+    background: #ffffff;
+    border: 1px solid #e6e6da;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(27, 28, 17, 0.06);
+}
+
+body.light-studio-mode .cy-studio .o_kanban_renderer .o_kanban_group {
+    background: #f6f6ee;
+    border-radius: 12px;
+}
+
+body.light-studio-mode .cy-studio .o_kanban_renderer .o_kanban_group .o_kanban_header {
+    border-bottom: 1px solid #e6e6da;
+}
+
+body.light-studio-mode .cy-studio .o_mail_ChatterContainer,
+body.light-studio-mode .cy-studio .o-mail-ChatterContainer {
+    background: #ffffff;
 }

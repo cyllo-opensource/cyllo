@@ -29,15 +29,6 @@ class IrModel(models.Model):
     master_search = fields.Boolean(
         help="Enable this to include the model in the master search.")
 
-    def unlink(self):
-        super(IrModel, self).unlink()
-        recent_apps = self.env['recent.apps']
-        for record in recent_apps.search([]).mapped('app_id'):
-            if record not in self.env['ir.ui.menu'].search(
-                    [('active', '=', True)]).mapped('id'):
-                recent_apps.search([('app_id', '=', record)]).unlink()
-        return
-
     @api.model
     def add_split_view(self, rec):
         """

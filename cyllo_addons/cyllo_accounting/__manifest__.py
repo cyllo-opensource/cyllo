@@ -76,7 +76,6 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.30.1/moment.min.js',
             '/cyllo_accounting/static/src/js/*.js',
             '/cyllo_accounting/static/src/js/accounting_report_base/*',
             '/cyllo_accounting/static/src/js/pnl_report/*',

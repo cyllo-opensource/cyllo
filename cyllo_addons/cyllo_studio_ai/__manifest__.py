@@ -36,7 +36,6 @@
     'assets': {
         'cyllo_studio.assets_backend': [
             'cyllo_studio_ai/static/src/js/root/studio_wrapper_main.js',
-            'cyllo_studio_ai/static/src/js/root/studio_wrapper_main.xml',
             'cyllo_studio_ai/static/src/js/web_client/action_container.js',
             'cyllo_studio_ai/static/src/js/web_client/action_container.xml',
             'cyllo_studio_ai/static/src/js/web_client/navbar.js',

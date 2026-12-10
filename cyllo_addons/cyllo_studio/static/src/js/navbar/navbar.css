@@ -1,5 +1,7 @@
-:root {
-    --body-bg: #494a36;
+/* Studio navbar tokens are scoped so they cannot override the normal
+   backend's theme variables while the module is installed. */
+body:has(.cy-studio) {
+    --cy-studio-body-bg: #1b1c11;
     --navbar-bg: #25281a;
     --new-app-color: #9ea700;
     --view-edits-bg: #9ea700;
@@ -20,7 +22,7 @@
 }
 
 .light-studio-mode {
-    --body-bg: #fff;
+    --cy-studio-body-bg: #fff;
     --navbar-bg: #e6e6e6;
     --navbar-title-color: #61720d;
     --new-app-color: #9ea700;
@@ -39,17 +41,30 @@ body {
     background: var(--body-bg) !important;
 }
 
+body:has(.cy-side-menu),
+body:has(.cy-studio) {
+    background: var(--cy-studio-body-bg) !important;
+}
+
+body.light-studio-mode {
+    background: var(--cy-studio-body-bg) !important;
+}
+
+.cy-NavHeader {
+    position: relative;
+    z-index: 1035;
+}
+
 .cy-navbar {
     background-color: var(--navbar-bg);
-    padding: var(--navbar-padding);
+    padding: 8px 12px;
     justify-content: space-between;
-    padding: 8px !important;
-    height: 60px !important;
-    border-radius: 8px;
+    height: 52px;
+    border-radius: 12px;
 }
 
 .cy-navbar-title {
-    min-width: 64.33%;
+    flex: 0 1 auto;
 }
 
 .shadow {
@@ -72,43 +87,6 @@ body {
 
 .cy-nav-menu {
     gap: var(--menu-gap);
-}
-
-.cy-studio-ai-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    flex: 0 0 auto;
-    border: 1px solid transparent;
-    border-radius: 50%;
-    background: transparent;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-
-.cy-studio-ai-btn:hover {
-    background-color: rgba(158, 167, 0, 0.16);
-    border-color: rgba(158, 167, 0, 0.55);
-    transform: scale(1.06);
-}
-
-.cy-studio-ai-btn:active {
-    transform: scale(0.96);
-}
-
-.cy-studio-ai-btn:focus-visible {
-    outline: 2px solid #9ea700;
-    outline-offset: 2px;
-}
-
-.cy-studio-ai-btn__icon {
-    width: 28px;
-    height: auto;
-    display: block;
-    pointer-events: none;
 }
 
 /* Current model / action name shown before the view icons */
@@ -172,10 +150,10 @@ body {
 /* Undo / Redo disabled state — nothing to undo or redo */
 .cy-nav-menu .btn:disabled,
 .cy-nav-menu .btn[disabled] {
-    opacity: 1 !important;
-    background-color: #d7d7d2 !important;
-    border-color: #d7d7d2 !important;
-    color: #a6a69f !important;
+    opacity: 0.45 !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #bcbba7 !important;
     cursor: not-allowed !important;
     pointer-events: none;
     box-shadow: none !important;
@@ -188,38 +166,76 @@ body {
     color: #b7b7b7 !important;
 }
 
-/* .cy-viewEdits {
-    width: 62px;
-    background: var(--view-edits-bg) !important;
-    border: 1px solid var(--view-edits-border) !important;
-    border-radius: var(--view-edits-radius);
-    color: var(--view-edits-color);
+/* --- Navbar buttons (mockup: soft squares / olive Edit view / outlined Exit) --- */
+.cy-nav-menu > .btn,
+.cy-nav-menu .cy-nav-Menu-button > .btn {
+    min-height: 36px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
 }
 
-.cy-arrow-btn {
-    background: var(--arrow-btn-bg);
-    color: var(--arrow-btn-color);
-    height: 100%;
-
+.cy-nav-menu .cy-viewEdits {
+    background: #9ea700 !important;
+    border: 1px solid #9ea700 !important;
+    color: #ffffff !important;
+    border-radius: 9px !important;
+    padding: 0 14px !important;
 }
 
-.cy-arrow-btn:hover,
-.cy-viewEdits:hover {
-    background: #7b8300 !important;
-    border: 1px solid #7b8300 !important;
-    color: var(--view-edits-color);
-} */
-
-/* .cy-close-btn {
-    background: var(--close-btn-bg);
-    color: var(--arrow-btn-color);
-    height: 100%;
+.cy-nav-menu .cy-viewEdits:hover {
+    background: #7d8500 !important;
+    border-color: #7d8500 !important;
+    color: #ffffff !important;
 }
 
-.cy-close-btn:hover {
-    background: #cc0000 !important;
-    color: var(--arrow-btn-color) !important;
-} */
+.cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #e2e2e2 !important;
+    padding: 0 12px !important;
+}
+
+.cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary:hover {
+    background: rgba(158, 167, 0, 0.16) !important;
+    border-color: rgba(158, 167, 0, 0.55) !important;
+    color: #d7df6a !important;
+}
+
+/* Undo / Redo — 32px soft squares */
+.cy-nav-menu > button.btn.btn-secondary {
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #bcbba7 !important;
+    border-radius: 9px !important;
+}
+
+.cy-nav-menu > button.btn.btn-secondary:hover {
+    background: rgba(158, 167, 0, 0.16) !important;
+    border-color: rgba(158, 167, 0, 0.55) !important;
+    color: #d7df6a !important;
+}
+
+.cy-nav-menu > .btn.btn-danger {
+    background: transparent !important;
+    border: 1px solid #e8374a !important;
+    color: #e8374a !important;
+    padding: 0 14px !important;
+    border-radius: 9px !important;
+}
+
+.cy-nav-menu > .btn.btn-danger:hover {
+    background: rgba(232, 55, 74, 0.12) !important;
+    border-color: #e8374a !important;
+    color: #ff6b7a !important;
+}
 
 .cy-window-view {
     background: var(--navbar-bg);
@@ -260,7 +276,7 @@ body {
     padding-top: 10px;
     position: absolute;
     top: 100%;
-    z-index: 999;
+    z-index: 1035;
 }
 
 /* Click-driven visibility (was :hover) */
@@ -426,4 +442,772 @@ body {
 /* Show ribbon on hover */
 .menu-item:hover .cy-studio-ribbon {
     display: block;
+}
+
+body.light-studio-mode:has(.cy-studio) {
+    --cy-studio-body-bg: #f2f2e8;
+    --ls-page: #f2f2e8;
+    --ls-chrome: #fbfbf4;
+    --ls-rail: #fbfbf4;
+    --ls-menu: #fbfbf4;
+    --ls-olive: #9ea700;
+    --ls-olive-dark: #7d8500;
+    --ls-lime: #a3be1e;
+    --ls-tint: #f3f5d5;
+    --ls-white: #fff;
+    --ls-line: #e6e6da;
+    --ls-field: #f6f6ee;
+    --ls-muted: #707060;
+    --ls-danger: #e8374a;
+    --navbar-bg: #fbfbf4;
+    --navbar-title-color: #2a2a1f;
+    --new-app-color: #7d8500;
+    --view-edits-bg: #9ea700;
+    --view-edits-border: #9ea700;
+    --view-edits-color: #ffffff;
+    --arrow-btn-bg: #f4f4ec;
+    --arrow-btn-color: #50503f;
+    --view-selection-bg: #f4f4ec;
+    --view-border: #e6e6da;
+    --close-btn-bg: #e8374a;
+    --navbar-margin: 8px 8px 0;
+    --navbar-padding: 6px 10px;
+    --view-edits-radius: 9px;
+}
+
+body.light-studio-mode:has(.cy-studio),
+body.light-studio-mode:has(.cy-side-menu) {
+    background: #f2f2e8 !important;
+}
+
+body.light-studio-mode .cy-navbar {
+    height: 52px !important;
+    padding: 6px 10px !important;
+    border-radius: 12px;
+    background-color: var(--ls-chrome);
+    border: 1px solid #e9e9dd;
+    box-shadow: 0 1px 2px rgba(27, 28, 17, 0.06);
+}
+
+body.light-studio-mode .cy-navbar > .d-flex:first-child {
+    min-width: 0 !important;
+}
+
+body.light-studio-mode .cy-navbar-title {
+    min-width: 0 !important;
+    flex: 0 1 auto;
+}
+
+body.light-studio-mode .cy-current-model {
+    color: #2a2a1f;
+    padding-inline-start: 10px;
+}
+
+body.light-studio-mode .cy-bc-trail .cy-bc-prev {
+    color: var(--ls-olive-dark);
+}
+
+body.light-studio-mode .cy-bc-trail .cy-bc-sep,
+body.light-studio-mode .cy-bc-trail .cy-bc-field {
+    color: #707060;
+}
+
+body.light-studio-mode .cy-nav-menu {
+    gap: 8px;
+}
+
+body.light-studio-mode .cy-nav-menu > .btn,
+body.light-studio-mode .cy-nav-menu .cy-nav-Menu-button > .btn {
+    min-height: 36px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+body.light-studio-mode .cy-nav-menu .cy-viewEdits {
+    background: var(--ls-olive) !important;
+    border: 1px solid var(--ls-olive) !important;
+    color: #fff !important;
+    border-radius: 9px !important;
+    padding: 0 14px !important;
+}
+
+body.light-studio-mode .cy-nav-menu .cy-viewEdits:hover {
+    background: var(--ls-olive-dark) !important;
+    border-color: var(--ls-olive-dark) !important;
+    color: #fff !important;
+}
+
+body.light-studio-mode .cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary {
+    background: #f4f4ec !important;
+    border: 1px solid #e6e6da !important;
+    color: #2a2a1f !important;
+    padding: 0 12px !important;
+}
+
+body.light-studio-mode .cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary:hover {
+    background: #f3f5d5 !important;
+    border-color: #d9ddb0 !important;
+    color: #7d8500 !important;
+}
+
+body.light-studio-mode .cy-nav-menu > button.btn.btn-secondary {
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f4ec !important;
+    border: 1px solid #e6e6da !important;
+    color: #50503f !important;
+    border-radius: 9px !important;
+}
+
+body.light-studio-mode .cy-nav-menu > button.btn.btn-secondary:hover {
+    background: #f3f5d5 !important;
+    color: #7d8500 !important;
+}
+
+body.light-studio-mode .cy-nav-menu .btn:disabled,
+body.light-studio-mode .cy-nav-menu .btn[disabled] {
+    opacity: 1 !important;
+    background: #f6f6ee !important;
+    border-color: #edede3 !important;
+    color: #b8b8a8 !important;
+}
+
+body.light-studio-mode .cy-nav-menu > .btn.btn-danger {
+    background: transparent !important;
+    border: 1px solid var(--ls-danger) !important;
+    color: var(--ls-danger) !important;
+    padding: 0 14px !important;
+    border-radius: 9px !important;
+}
+
+body.light-studio-mode .cy-nav-menu > .btn.btn-danger:hover {
+    background: rgba(232, 55, 74, 0.08) !important;
+    border-color: var(--ls-danger) !important;
+    color: #c92f40 !important;
+}
+
+body.light-studio-mode .cy-navbar [style*="color: white"] {
+    color: #5f6600 !important;
+}
+
+body.light-studio-mode .cy-miscellaneous_card .menubar {
+    background-color: #ffffff;
+    border: 1px solid var(--ls-line);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(27, 28, 17, 0.14);
+}
+
+body.light-studio-mode .cy-miscellaneous_card .menubar::before {
+    border-color: transparent transparent var(--ls-line) transparent;
+}
+
+body.light-studio-mode .cy-miscellaneous_card .menu-item:hover {
+    background-color: var(--ls-tint);
+}
+
+body.light-studio-mode .cy-miscellaneous_card .icon {
+    background-color: var(--ls-tint);
+    border-color: var(--ls-line);
+    color: #7d8500;
+}
+
+body.light-studio-mode .cy-miscellaneous_card .text h3 a {
+    color: #2a2a1f;
+}
+
+body.light-studio-mode .cy-miscellaneous_card .text p {
+    color: #707060;
+}
+
+/* ============================================================
+   PHASE 2 — Studio shell layout
+   Top bar row (brand + app chip + menus + Add Menu + Exit) above
+   [ rail | white content card | properties panel ].
+   The rail's markup lives inside the top-bar component (a single
+   StudioMenuSideBar instance) and is pinned into the left column,
+   so every querySelector in menu_sidebar.js keeps resolving.
+   ============================================================ */
+
+.cy-studio-shell {
+    position: relative;
+    --cy-topbar-h: 52px;
+    --cy-topbar-gap: 8px;
+    --cy-topbar-item-h: 34px;
+    --cy-rail-w: 70px;
+}
+
+.cy-studio-topbar {
+    flex: 0 0 auto;
+    height: var(--cy-topbar-h);
+    min-height: var(--cy-topbar-h);
+    margin-bottom: var(--cy-topbar-gap);
+    padding: 0 10px;
+    gap: 8px;
+    background-color: var(--navbar-bg);
+    border-radius: 12px;
+}
+
+.cy-studio-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-left: calc(var(--cy-rail-w) + var(--cy-topbar-gap));
+}
+
+/* Component root inside the top bar: the strip stretches, the rail is pinned. */
+.cy-studio-topbar .cy-left-sidebar-nav {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+.cy-studio-shell .cy-left-sidebar {
+    position: absolute;
+    top: calc(var(--cy-topbar-h) + var(--cy-topbar-gap));
+    bottom: 0;
+    left: 0;
+    width: var(--cy-rail-w);
+    min-width: var(--cy-rail-w);
+    max-width: var(--cy-rail-w);
+    height: auto;
+    z-index: 3;
+}
+
+/* The pinned rail is always the icon rail — the expanded variant (labels +
+   search) belonged to the old 320px column. The markup is kept, just not shown. */
+.cy-studio-shell .cy-left-sidebar .cy-app-name,
+.cy-studio-shell .cy-left-sidebar li:has(.cy-menu-searchbar),
+.cy-studio-shell .cy-left-sidebar > div.ps-3.py-3:has(img) {
+    display: none !important;
+}
+
+.cy-studio-shell .cy-left-sidebar .nav-item,
+.cy-studio-shell .cy-left-sidebar .nav-link {
+    width: var(--cy-rail-w);
+}
+
+/* ── Brand lockup: "cyllo" mark + "Studio" wordmark ──────────────
+   Carries .cy-studio-topbar on top of .cy-studio so it outranks
+   `.cy-studio .cy-submenu-box .cy-submenu-logo`, which paints the old panel's
+   #373627 header block and would show as a seam inside the bar. */
+.cy-studio .cy-studio-topbar .cy-submenu-box .cy-submenu-logo {
+    position: static;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 7px;
+    width: auto;
+    height: 26px;
+    min-height: 0;
+    margin-right: 6px;
+    padding: 0 12px 0 6px !important;
+    background: transparent !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-box .cy-submenu-logo img {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    /* beats the inline height:38px in the template */
+    height: 20px !important;
+    width: auto;
+    display: block;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-logo-studio {
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    padding-top: 1px !important;
+    color: #e2e2e2 !important;
+    white-space: nowrap;
+}
+
+/* ── Horizontal menu strip ──────────────────────────────────── */
+
+.cy-studio-topbar .cy-submenu-lists {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    overflow: visible;
+}
+
+.cy-studio-topbar .cy-submenu-lists > li {
+    position: relative;
+    flex: 0 0 auto;
+    margin-bottom: 0 !important;
+}
+
+.cy-studio-topbar .cy-submenu-lists .nav-link {
+    white-space: nowrap;
+    border-radius: 8px;
+}
+
+/* "Add Menu" was the sticky full-width footer of the 320px panel
+   (.cy-studio .addMenu: position:sticky; bottom:0; width:100%; background:#373627).
+   In the horizontal strip that became a full-width dark block the same colour as
+   the bar, stuck to the viewport bottom — it has to be a plain inline chip. */
+.cy-studio-topbar .addMenu {
+    position: static !important;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    width: auto !important;
+    height: var(--cy-topbar-item-h);
+    margin-left: 4px !important;
+    padding: 0 12px !important;
+    font-size: 13px;
+    border-radius: 8px;
+    white-space: nowrap;
+    background: transparent !important;
+}
+
+/* The list carried the panel's bottom padding (90px / 24px) — inside a 52px bar
+   that pushes its contents out of the visible strip. */
+.cy-studio-topbar .cy-submenu-lists {
+    padding-bottom: 0 !important;
+    position: static !important;
+}
+
+/* Childless top-level menus render as a bare <a> (not wrapped in an <li>), so
+   they need the same flex treatment as the <li> items to size correctly. */
+.cy-studio-topbar .cy-submenu-lists > a {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+/* The strip inherits rules written for the 320px vertical panel: labels pinned
+   to 145px / capped at 7vw, and a left-edge active accent. Undo those here so
+   items size to their text and the active marker reads as an underline. */
+.cy-studio-topbar .cy-submenu-lists .nav-link,
+.cy-studio-topbar .cy-submenu-lists .nav-link span,
+.cy-studio-topbar .cy-submenu-lists .cy-menu_name {
+    color: #bcbba7 !important;
+}
+
+.cy-studio-topbar .cy-submenu-lists .cy_active_menu,
+.cy-studio-topbar .cy-submenu-lists .cy_active_menu a,
+.cy-studio-topbar .cy-submenu-lists .cy_active_menu span,
+.cy-studio-topbar .cy-submenu-lists .cy_active_menu .cy-menu_name {
+    color: #a3be1e !important;
+}
+
+.cy-studio-topbar .cy-submenu-lists > li .cy_active_menu {
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 -2px 0 0 #9ea700 !important;
+}
+
+/* Inside a dropdown the list is vertical again, so the left accent is restored. */
+.cy-studio-topbar .cy-submenu-lists .accordion-collapse .cy_active_menu {
+    background: rgba(158, 167, 0, 0.2) !important;
+    border-radius: 6px !important;
+    box-shadow: inset 3px 0 0 0 #9ea700 !important;
+}
+
+/* Child menus render as dropdowns. The markup is the untouched recursive
+   cyllo_studio.Accordian (Bootstrap collapse); only its presentation changes. */
+.cy-studio-topbar .cy-submenu-lists .accordion-collapse {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    /* Leave the same small gap under the bar that the regular navbar menu has
+       (the item is vertically centred in the taller Studio top bar, so the
+       plain 6px margin ended up flush with the bar's bottom edge). */
+    margin-top: 12px;
+    padding: 6px;
+    /* The inherited accordion template hard-codes an inline padding-left: 0;
+       keep the panel's padding symmetric so the row indent below can line the
+       labels up with the menu title. */
+    padding-left: 6px !important;
+    background: #373627 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.38);
+    z-index: 1060;
+    transform-origin: top left;
+    --cy-studio-menu-row-h: 32px;
+}
+
+/* Bootstrap toggles .show and would normally animate `height` for 350ms,
+   which reflows the whole Studio page on every frame and made opening a
+   menu feel laggy. A short fade/slide is compositor-only and much smoother. */
+@keyframes cy-studio-menu-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes cy-studio-submenu-in {
+    from {
+        opacity: 0;
+        transform: translateX(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.cy-studio-topbar .cy-submenu-lists .accordion-collapse.show {
+    animation: cy-studio-menu-in 0.15s ease-out;
+}
+
+/* Bootstrap adds .collapsing while it measures/animates. Keep it absolute
+   (it must not push the menu strip around), cancel its height transition and
+   keep it invisible until .show is applied and the animation takes over. */
+.cy-studio-topbar .cy-submenu-lists .collapsing {
+    position: absolute !important;
+    height: auto !important;
+    opacity: 0;
+    transition: none !important;
+}
+
+/* Level 2+ opens as a side flyout instead of stacking downwards. */
+.cy-studio-topbar .cy-submenu-lists .accordion-collapse .accordion-collapse {
+    top: auto;
+    left: 100%;
+    margin: calc(-1 * (var(--cy-studio-menu-row-h) + 6px)) 0 0 6px;
+}
+
+.cy-studio-topbar .cy-submenu-lists .accordion-collapse .accordion-collapse.show {
+    animation-name: cy-studio-submenu-in;
+}
+
+/* ── Current module (static label, not a selector) ──────────── */
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .cy-app-chip {
+    display: flex;
+    align-items: center;
+    height: var(--cy-topbar-item-h) !important;
+    max-width: 200px;
+    margin: 0 2px 0 0 !important;
+    padding: 0 12px !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #a3be1e !important;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: default;
+}
+
+/* It is a <span>, but keep it inert even if a stray :hover rule matches. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .cy-app-chip:hover {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #a3be1e !important;
+}
+
+/* ── Uniform item metrics ───────────────────────────────────────
+   The strip reuses the 320px panel's markup, whose rules are written as
+   `.cy-studio .cy-submenu-box …` (0,3,0, often !important). These carry the
+   extra `.cy-studio-topbar` class so they win deterministically instead of
+   depending on stylesheet order. */
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists > li,
+.cy-studio .cy-studio-topbar .cy-submenu-lists > a {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: var(--cy-topbar-item-h);
+    margin: 0 !important;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .menu-draggable,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .sidebar_container_list {
+    display: flex;
+    align-items: center;
+    width: auto !important;
+    height: var(--cy-topbar-item-h) !important;
+    min-width: 0;
+    border-radius: 8px;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .nav-link {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    width: auto !important;
+    height: var(--cy-topbar-item-h) !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    font-size: 13px;
+    /* Keep room for descenders (g, p, q, y). The menu labels are clipped
+       vertically by their ellipsis span, so a unit line-height cuts them. */
+    line-height: 1.4;
+    border-radius: 8px;
+}
+
+/* Long module/menu names must not push the row out of the bar. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .draggableDiv {
+    gap: 6px;
+    min-width: 0;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .nav-link span,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .draggableDiv span {
+    width: auto !important;
+    max-width: 160px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* The ellipsis needs overflow:hidden; give the line box enough room so
+       glyph descenders are not sliced off. */
+    line-height: 1.4;
+}
+
+/* Drag handle and edit pencil stay (reorder + edit menu still work) but are
+   trimmed so the invisible affordances do not pad every item. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .handle-drag {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 auto;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .studio-context-menu {
+    margin-left: 2px;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .studio-context-menu i {
+    padding-left: 0 !important;
+    font-size: 12px;
+}
+
+/* Dropdown indicator */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .menus-sidebar-arrows {
+    scale: 1 !important;
+    width: 10px;
+    height: 10px;
+    flex: 0 0 auto;
+}
+
+/* Inside an open dropdown the list is vertical again — restore full-width rows. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse li,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .menu-draggable,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .sidebar_container_list {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .nav-link {
+    width: 100% !important;
+    height: auto !important;
+    padding: 7px 10px !important;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .nav-link span,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .draggableDiv span {
+    max-width: 100% !important;
+}
+
+/* First-level dropdown rows start at the item's left edge, while the menu
+   title itself starts after the drag handle + gap. The rows now also carry a
+   drag handle, so keep the same label position with a smaller padding:
+   4px padding + 12px handle + 6px gap = 22px, the old text indent. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists > li > .accordion-collapse > li > a.nav-link,
+.cy-studio .cy-studio-topbar .cy-submenu-lists > li > .accordion-collapse > .menu-draggable > .sidebar_container_list > a.nav-link {
+    padding-left: 4px !important;
+}
+
+/* Nested flyout rows: the base topbar rule gives leaf rows 10px, while the
+   legacy sidebar indent pushes parent rows much further right. Keep both
+   kinds of row at the same indent inside nested flyouts. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .accordion-collapse > .menu-draggable > .sidebar_container_list > a.nav-link {
+    padding-left: 10px !important;
+}
+
+/* Leaf rows have the handle as a direct child; parent rows wrap it in
+   .draggableDiv (gap: 6px). Match that gap so both kinds of row line up. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse > li > a.nav-link {
+    gap: 6px !important;
+}
+
+/* Submenu rows expose the same drag handle as the top-level menus. It stays
+   in the row's left gutter and only becomes visible on hover, so it does not
+   shift the labels or add visual noise. */
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .cy-submenu-grip,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .draggableDiv .ri-drag-move-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: #bcbba7;
+    opacity: 0;
+    cursor: grab;
+    transition: opacity 0.15s ease;
+}
+
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .nav-link:hover .cy-submenu-grip,
+.cy-studio .cy-studio-topbar .cy-submenu-lists .accordion-collapse .nav-link:hover .draggableDiv .ri-drag-move-line {
+    opacity: 1;
+}
+
+body.light-studio-mode .cy-studio .cy-studio-topbar .cy-submenu-lists .cy-submenu-grip {
+    color: #a4a492;
+}
+
+/* ── Exit ───────────────────────────────────────────────────── */
+
+.cy-studio-topbar .cy-studio-exit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    margin-left: 8px;
+    height: var(--cy-topbar-item-h);
+    min-height: var(--cy-topbar-item-h);
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    background: transparent !important;
+    border: 1px solid #e8374a !important;
+    color: #e8374a !important;
+}
+
+.cy-studio-topbar .cy-studio-exit:hover {
+    background: rgba(232, 55, 74, 0.12) !important;
+    color: #ff6b7a !important;
+}
+
+/* ============================================================
+   PHASE 2 — CylloNavBar as the content card's first row
+   Same component and handlers; it now sits on the white card, so
+   its chrome colours flip from the dark top bar to the light card.
+   ============================================================ */
+
+.cy-studio .o_action_manager .cy-NavHeader {
+    flex: 0 0 auto;
+    margin-bottom: 0 !important;
+}
+
+/* The action area below it still carries Bootstrap's .h-100 (height:100% !important),
+   which overflowed the card once the 52px navbar row was added above it. */
+.cy-studio .o_action_manager > .d-flex.flex-column > .d-flex.justify-content-end {
+    height: auto !important;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.cy-studio .o_action_manager .cy-navbar {
+    background-color: transparent;
+    border-radius: 0;
+    border-bottom: 1px solid #f0f0e6;
+    height: 52px;
+    padding: 8px 12px;
+}
+
+.cy-studio .o_action_manager .cy-current-model,
+.cy-studio .o_action_manager .cy-bc-trail .cy-bc-field {
+    color: #2a2a1f;
+}
+
+.cy-studio .o_action_manager .cy-bc-trail .cy-bc-prev {
+    color: #7d8500;
+}
+
+.cy-studio .o_action_manager .cy-bc-trail .cy-bc-sep {
+    color: #707060;
+}
+
+/* The Preview chip paints its label with an inline `color: white`. */
+.cy-studio .o_action_manager .cy-navbar [style*="color: white"] {
+    color: #5f6600 !important;
+}
+
+.cy-studio .o_action_manager .cy-nav-menu > button.btn.btn-secondary,
+.cy-studio .o_action_manager .cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary {
+    background: #f4f4ec !important;
+    border: 1px solid #e6e6da !important;
+    color: #50503f !important;
+}
+
+.cy-studio .o_action_manager .cy-nav-menu > button.btn.btn-secondary:hover,
+.cy-studio .o_action_manager .cy-nav-menu .cy-nav-Menu-button > .btn.btn-secondary:hover {
+    background: #f3f5d5 !important;
+    border-color: #d9ddb0 !important;
+    color: #7d8500 !important;
+}
+
+.cy-studio .o_action_manager .cy-nav-menu .btn:disabled,
+.cy-studio .o_action_manager .cy-nav-menu .btn[disabled] {
+    background-color: #f6f6ee !important;
+    border-color: #edede3 !important;
+    color: #b8b8a8 !important;
+}
+
+/* The content card clips to its rounded corners (overflow:hidden), and the
+   Configuration button sits near its right edge — right-align the panel so the
+   290px menu opens inwards instead of being cut off. */
+.cy-studio .o_action_manager .cy-miscellaneous_card {
+    right: 0;
+    left: auto;
+}
+
+/* Segmented view switcher on the white card */
+.cy-studio .o_action_manager .hnk-selected {
+    background: #f4f4ec;
+    border: 1px solid #e6e6da;
+}
+
+.cy-studio .o_action_manager .view-icons {
+    color: #707060;
+}
+
+.cy-studio .o_action_manager .view-icons:hover {
+    background-color: #e9e9dd;
+    color: #2a2a1f;
+}
+
+.cy-studio .o_action_manager .view-icons.active {
+    background-color: #9ea700;
+    color: #ffffff;
+}
+body.modal-open .cy-NavHeader,
+body.modal-open .cy-NavHeader .hnk-dropdown__container,
+body.modal-open .cy-NavHeader .cy-miscellaneous_card {
+    z-index: auto;
+}
+
+
+body.modal-open .cy-NavHeader {
+    pointer-events: none;
+}
+
+
+/* Same band problem, same fix: the top-bar menu dropdown is deliberately at
+   1060 so it escapes the bar, which also floats it over any open dialog. */
+body.modal-open .cy-studio-topbar .cy-submenu-lists .accordion-collapse {
+    z-index: auto;
 }

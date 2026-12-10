@@ -123,6 +123,27 @@ class ProfileManagement(models.Model):
         help="Enable or disable this profile management rule."
     )
 
+    # Fields read by ir.ui.menu._load_menus_blacklist; load_menus is cached,
+    # so changing any of them must invalidate the menu cache.
+    _MENU_CACHE_FIELDS = {'menu_ids', 'is_activated', 'company_ids', 'profile_ids'}
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        res = super().create(vals_list)
+        self.env.registry.clear_cache()
+        return res
+
+    def write(self, vals):
+        res = super().write(vals)
+        if self._MENU_CACHE_FIELDS.intersection(vals):
+            self.env.registry.clear_cache()
+        return res
+
+    def unlink(self):
+        res = super().unlink()
+        self.env.registry.clear_cache()
+        return res
+
     @api.depends('profile_ids')
     def _compute_accesses_count(self):
         """Compute the number of access rights and record rules."""

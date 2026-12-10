@@ -8,6 +8,7 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { KanbanSignRecord } from "./kanban_record";
 import { KanbanSignRenderer } from "./kanban_renderer";
+import { loadCylloLibs } from "@cyllo_base/js/cyllo_libs";
 
 patch(KanbanController.prototype, {
     setup() {
@@ -29,7 +30,8 @@ patch(KanbanController.prototype, {
             for (let i = 0; i < binaryString.length; i++) {
                 bytes[i] = binaryString.charCodeAt(i);
             }
-            pdfjsLib.getDocument({ data: bytes }).promise.then(function(pdf) {
+            // pdf.js is loaded on demand (was a CDN file on every page)
+            loadCylloLibs("pdfjs").then(() => pdfjsLib.getDocument({ data: bytes }).promise).then(function(pdf) {
                 return pdf.getPage(1);
             }).then(function(page) {
                 const viewport = page.getViewport({ scale: 1.0 });

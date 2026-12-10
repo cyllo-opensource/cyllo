@@ -181,11 +181,44 @@ class ResPartner(models.Model):
         return {'total': total, 'analyzed': analyzed,
                 'at_risk': at_risk, 'loyal': loyal}
 
+    @staticmethod
+    def _tree_feature_contributions(forest, X, target_class):
+        """Per-row feature contributions toward target_class for a fitted
+        RandomForestClassifier, computed from each tree's decision path using
+        only scikit-learn. Positive values push the row toward target_class.
+        Returns an array of shape (n_rows, n_features)."""
+        X = np.asarray(X, dtype=np.float32)
+        n_features = X.shape[1]
+        contributions = np.zeros((X.shape[0], n_features))
+        classes = list(forest.classes_)
+        if target_class not in classes:
+            return contributions
+        class_idx = classes.index(target_class)
+        for estimator in forest.estimators_:
+            tree = estimator.tree_
+            node_values = tree.value[:, 0, :]
+            totals = node_values.sum(axis=1, keepdims=True)
+            totals[totals == 0] = 1.0
+            node_prob = node_values[:, class_idx] / totals[:, 0]
+            parent = np.full(tree.node_count, -1, dtype=np.int64)
+            internal = np.where(tree.children_left != -1)[0]
+            parent[tree.children_left[internal]] = internal
+            parent[tree.children_right[internal]] = internal
+            has_parent = parent >= 0
+            node_delta = np.zeros(tree.node_count)
+            node_delta[has_parent] = node_prob[has_parent] - node_prob[parent[has_parent]]
+            node_feature = np.full(tree.node_count, -1, dtype=np.int64)
+            node_feature[has_parent] = tree.feature[parent[has_parent]]
+            path = estimator.decision_path(X)
+            for feature_idx in range(n_features):
+                weights = np.where(node_feature == feature_idx, node_delta, 0.0)
+                contributions[:, feature_idx] += path.dot(weights)
+        return contributions / len(forest.estimators_)
+
     def predict_churn(self, *dataframes, dates, date_range, config=None):
         data = pd.concat(dataframes, axis=1)
         if not data.empty:
-            if config: algo_type = config.get('algorithm', 'xgboost')
-            else: algo_type = 'xgboost'
+            algo_type = 'random_forest'
             
             if not config or not config.get('fields'):
                 freq_columns = [c for c in data.columns if c.startswith('frequency_')]
@@ -343,7 +376,7 @@ class ResPartner(models.Model):
                             test_size=0.33, random_state=42)
                             
                     # --- SPLIT SAFEGUARD ---
-                    # Prevents XGBoost from crashing if train set only gets 1 class
+                    # Prevents the classifier from crashing if train set only gets 1 class
                     if len(y_train.unique()) == 1:
                         X_train = result[feature_cols]
                         y_train = result['Churn']
@@ -351,27 +384,8 @@ class ResPartner(models.Model):
                     scaler = StandardScaler()
                     X_train = scaler.fit_transform(X_train)
 
-                    if algo_type == 'xgboost':
-                        try:
-                            from xgboost import XGBClassifier
-                            y_train_int = y_train.map({'Yes': 1, 'No': 0})
-                            clf = XGBClassifier(use_label_encoder=False, eval_metric='logloss')
-                            clf.fit(X_train, y_train_int)
-                        except ImportError:
-                            algo_type = 'random_forest'
-                    
-                    if algo_type == 'lightgbm':
-                        try:
-                            from lightgbm import LGBMClassifier
-                            y_train_int = y_train.map({'Yes': 1, 'No': 0})
-                            clf = LGBMClassifier()
-                            clf.fit(X_train, y_train_int)
-                        except ImportError:
-                            algo_type = 'random_forest'
-
-                    if algo_type not in ['xgboost', 'lightgbm']:
-                        clf = RandomForestClassifier()
-                        clf.fit(X_train, y_train)
+                    clf = RandomForestClassifier()
+                    clf.fit(X_train, y_train)
                     
                     test_data = pd.concat(dataframes[1:], axis=1) if len(dataframes) > 1 else dataframes[0]
                     
@@ -406,14 +420,11 @@ class ResPartner(models.Model):
                     test_data_scaled = scaler.transform(test_result[feature_cols])
 
                     y_pred_raw = clf.predict(test_data_scaled)
-                    if algo_type in ['xgboost', 'lightgbm']:
-                        test_result['Churn'] = ['Yes' if p == 1 else 'No' for p in y_pred_raw]
-                    else:
-                        test_result['Churn'] = y_pred_raw
+                    test_result['Churn'] = y_pred_raw
 
                     probabilities = clf.predict_proba(test_data_scaled)
-                    yes_class = 1 if algo_type in ['xgboost', 'lightgbm'] else 'Yes'
-                    no_class = 0 if algo_type in ['xgboost', 'lightgbm'] else 'No'
+                    yes_class = 'Yes'
+                    no_class = 'No'
                     
                     if getattr(clf, 'classes_', None) is not None:
                         classes = list(clf.classes_)
@@ -481,18 +492,8 @@ class ResPartner(models.Model):
                     # --- SHAP EXPLANATION ---
                     shap_desc = []
                     try:
-                        import shap
-                        explainer = shap.TreeExplainer(clf)
-                        shap_values = explainer.shap_values(test_data_scaled)
-                        
-                        if isinstance(shap_values, list):
-                            churn_class_idx = 1 if len(clf.classes_) > 1 and clf.classes_[1] == 'Yes' else 0
-                            shap_vals = shap_values[churn_class_idx]
-                        elif hasattr(shap_values, 'shape') and len(shap_values.shape) == 3:
-                            churn_class_idx = 1 if len(clf.classes_) > 1 and clf.classes_[1] == 'Yes' else 0
-                            shap_vals = shap_values[:, :, churn_class_idx]
-                        else:
-                            shap_vals = shap_values
+                        shap_vals = self._tree_feature_contributions(
+                            clf, test_data_scaled, 'Yes')
                         
                         for i in range(len(test_data_scaled)):
                             churn_i = test_result.iloc[i]['Churn']
@@ -531,7 +532,7 @@ class ResPartner(models.Model):
                                     shap_desc.append(
                                         _("Active — steady, consistent recent purchase activity."))
                     except Exception:
-                        # Fallback: shap not installed or incompatible with XGBoost 2.x
+                        # Fallback: contributions could not be computed
                         shap_desc = []
                         for i in range(len(test_data_scaled)):
                             churn_i = test_result.iloc[i]['Churn']

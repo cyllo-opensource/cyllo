@@ -6,6 +6,7 @@ import {migrate} from "@spreadsheet/o_spreadsheet/migration";
 import {_t} from "@web/core/l10n/translation";
 import {useSetupAction} from "@web/webclient/actions/action_hook";
 import {download} from "@web/core/network/download";
+import {loadJS} from "@web/core/assets";
 import {UserShare} from "../views/userShare/userShare";
 import {addShareToMenu} from "../topMenuRegistry/topMenuRegistry";
 
@@ -60,6 +61,10 @@ export class SpreadsheetApp extends Component {
     async snapshot() {
         if (status(this) !== "destroyed" && this.root.el) {
             const element = this.root.el.querySelector(".o-grid-container");
+            if (typeof window.html2canvas !== "function") {
+                // html2canvas is no longer on every page; Odoo's web_editor ships 1.4.1.
+                await loadJS("/web_editor/static/lib/html2canvas.js");
+            }
             const canvas = await html2canvas(element);
             return canvas.toDataURL('image/png').split(',')[1]; // Return the captured data
         } else {

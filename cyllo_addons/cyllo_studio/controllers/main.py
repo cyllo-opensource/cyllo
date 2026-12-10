@@ -32,8 +32,141 @@ from odoo import Command
 from lxml import etree
 import re
 from odoo.tools import ustr
+from odoo.tools.safe_eval import test_python_expr
 
 random_uuid = uuid.uuid4()
+
+
+COMPUTE_ALLOWED_NAMES = frozenset({
+    'self', 'datetime', 'dateutil', 'time',
+    'True', 'False', 'None',
+    'bytes', 'str', 'unicode', 'bool', 'int', 'float', 'enumerate', 'dict',
+    'list', 'tuple', 'map', 'abs', 'min', 'max', 'sum', 'reduce', 'filter',
+    'sorted', 'round', 'len', 'repr', 'set', 'all', 'any', 'ord', 'chr',
+    'divmod', 'isinstance', 'range', 'xrange', 'zip', 'Exception',
+})
+
+COMPUTE_EXAMPLE = (
+    "for record in self:\n"
+    "    record['%s'] = ...  # value"
+)
+
+
+def _collect_bound_names(tree):
+    """Every name the body itself binds: loop targets, assignments,
+    comprehension targets, `with ... as`, `except ... as`, lambda/def args."""
+    bound = set()
+
+    def add_target(node):
+        if isinstance(node, ast.Name):
+            bound.add(node.id)
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            for elt in node.elts:
+                add_target(elt)
+        elif isinstance(node, ast.Starred):
+            add_target(node.value)
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.For, ast.AsyncFor)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                add_target(t)
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr)):
+            add_target(node.target)
+        elif isinstance(node, ast.comprehension):
+            add_target(node.target)
+        elif isinstance(node, (ast.withitem,)):
+            if node.optional_vars is not None:
+                add_target(node.optional_vars)
+        elif isinstance(node, ast.ExceptHandler):
+            if node.name:
+                bound.add(node.name)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            if getattr(node, 'name', None):
+                bound.add(node.name)
+            a = node.args
+            for arg in [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg]:
+                if arg is not None:
+                    bound.add(arg.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                bound.add((alias.asname or alias.name).split('.')[0])
+    return bound
+
+
+def _assigned_subscript_keys(tree):
+    """Constant keys of every `something[key] = ...`, i.e. the fields the body
+    actually writes. Attribute assignment is not collected: safe_eval forbids
+    it outright (STORE_ATTR is blacklisted)."""
+    keys = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for t in targets:
+            for sub in ([t] if not isinstance(t, (ast.Tuple, ast.List)) else t.elts):
+                if isinstance(sub, ast.Subscript) and isinstance(sub.slice, ast.Constant):
+                    keys.add(sub.slice.value)
+    return keys
+
+
+def validate_compute_code(code, field_name=None):
+    """Return a human-readable error for compute `code`, or None if it is sane.
+
+    Static only -- it cannot prove the body works, just that it is not one of
+    the mistakes that silently brick the model.
+    """
+    code = (code or "").strip()
+    if not code:
+        return "Compute code cannot be empty."
+
+    # 1. Syntax + opcodes safe_eval will refuse (notably STORE_ATTR, i.e.
+    #    `record.field = x`, which is the natural thing to write).
+    opcode_error = test_python_expr(code, mode="exec")
+    if opcode_error:
+        if 'STORE_ATTR' in opcode_error:
+            return (
+                "Attribute assignment is not allowed in compute code.\n\n"
+                "Assign by subscript instead:\n\n    %s"
+                % (COMPUTE_EXAMPLE % (field_name or 'field_name'))
+            )
+        return opcode_error
+
+    try:
+        tree = ast.parse(code, mode="exec")
+    except SyntaxError as err:
+        return "SyntaxError: %s (line %s)" % (err.msg, err.lineno)
+
+    # 2. Names that resolve to nothing at runtime -> NameError on every read.
+    bound = _collect_bound_names(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id not in bound and node.id not in COMPUTE_ALLOWED_NAMES:
+                return (
+                    "Undefined name '%s' on line %s.\n\n"
+                    "Available names: self, datetime, dateutil, time, and the "
+                    "standard safe builtins (len, min, max, sum, ...)."
+                    % (node.id, node.lineno)
+                )
+
+    # 3. A body that never writes the field leaves it permanently empty.
+    keys = _assigned_subscript_keys(tree)
+    if not keys:
+        return (
+            "Compute code never assigns a value to the field.\n\n"
+            "Assign by subscript:\n\n    %s"
+            % (COMPUTE_EXAMPLE % (field_name or 'field_name'))
+        )
+    if field_name and field_name not in keys:
+        return (
+            "Compute code assigns %s but never '%s'.\n\n"
+            "Assign the field this compute belongs to:\n\n    %s"
+            % (", ".join(repr(k) for k in sorted(keys)), field_name,
+               COMPUTE_EXAMPLE % field_name)
+        )
+    return None
+
+
 
 
 class StudioMode(Controller):
@@ -1965,6 +2098,10 @@ class StudioMode(Controller):
 
                 if not field_rec:
                     raise UserError("Unable to locate field to update.")
+
+                compute_error = validate_compute_code(compute_code, field_name)
+                if compute_error:
+                    raise UserError(compute_error)
 
                 if field_rec.state == 'manual':
                     field_rec.write({
@@ -5369,6 +5506,40 @@ class StudioMode(Controller):
                     "comodel": attrs.get('relation'),
                 })
         return result
+
+    @http.route('/cyllo_studio/validate_compute_code', type='json', auth='user')
+    def validate_compute_code_route(self, code, field_name=None, model=None, depends=None):
+        """Static check of a compute body, for the Compute dialog's Confirm button.
+
+        Same validator the save path uses, so the dialog cannot green-light code
+        the write would reject.
+        """
+        error = validate_compute_code(code, field_name)
+        if error:
+            return {"valid": False, "error": error}
+
+        # Dependencies are only meaningful if they name real field paths.
+        if depends and model and model in request.env:
+            bad = []
+            for dep in (d.strip() for d in depends.split(",")):
+                if not dep:
+                    continue
+                record = request.env[model]
+                for part in dep.split("."):
+                    field = record._fields.get(part)
+                    if field is None:
+                        bad.append(dep)
+                        break
+                    record = request.env[field.comodel_name] if field.comodel_name else None
+                    if record is None:
+                        break
+            if bad:
+                return {
+                    "valid": False,
+                    "error": "Unknown field path in Dependencies: %s"
+                             % ", ".join(sorted(set(bad))),
+                }
+        return {"valid": True, "error": ""}
 
     @http.route('/cyllo_studio/get_field_compute_info', type='json', auth='user')
     def get_field_compute_info(self, model, field_name):

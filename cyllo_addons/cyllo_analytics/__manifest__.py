@@ -71,12 +71,7 @@
         'web.assets_backend': [
             'cyllo_analytics/static/src/lib/codeMirror/*',
             'cyllo_analytics/static/src/lib/gridStack/*',
-            'https://cdn.jsdelivr.net/npm/reveal.js@4.1.0/dist/reveal.js',
-            'https://cdn.jsdelivr.net/npm/reveal.js@4.1.0/dist/reveal.css',
-            'https://cdn.jsdelivr.net/npm/reveal.js@4.1.0/dist/theme/white.css',
-            'https://unpkg.com/markdown-it@12.2.0/dist/markdown-it.min.js',
             'cyllo_analytics/static/src/lib/*',
-            'https://cdn.jsdelivr.net/npm/echarts-stat@1.2.0/dist/ecStat.min.js',
             'cyllo_analytics/static/src/lib/eChart/*',
             'cyllo_analytics/static/src/css/ai.scss',
             'cyllo_analytics/static/src/css/kpi.scss',

@@ -39,8 +39,8 @@ export class WhatsappChatInput extends Component {
         onMounted(() => {
             window.MediaRecorder = OpusMediaRecorder;
             this.workerOptions = {
-                OggOpusEncoderWasmPath: 'https://cdn.jsdelivr.net/npm/opus-media-recorder@latest/OggOpusEncoder.wasm',
-                WebMOpusEncoderWasmPath: 'https://cdn.jsdelivr.net/npm/opus-media-recorder@latest/WebMOpusEncoder.wasm'
+                OggOpusEncoderWasmPath: '/cyllo_whatsapp/static/src/lib/opus-media-recorder/OggOpusEncoder.wasm',
+                WebMOpusEncoderWasmPath: '/cyllo_whatsapp/static/src/lib/opus-media-recorder/WebMOpusEncoder.wasm'
             };
         })
     }

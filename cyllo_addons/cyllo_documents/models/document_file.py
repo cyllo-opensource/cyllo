@@ -22,6 +22,8 @@
 import base64
 import requests
 import hashlib
+import json
+from urllib.parse import urlencode
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, AccessError
@@ -238,7 +240,7 @@ class DocumentFile(models.Model):
         :param document_selected: A list of document IDs to be included in the ZIP archive.
         :type document_selected: list
         :return: Action to open url a  for downloading the ZIP archive. """
-        url = "/get/document?param=" + str(document_selected)
+        url = "/get/document?" + urlencode({'param': json.dumps(document_selected)})
         return {'type': 'ir.actions.act_url', 'url': url, 'target': 'new'}
 
     @api.model

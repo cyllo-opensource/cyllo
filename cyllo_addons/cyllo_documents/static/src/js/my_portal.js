@@ -1,6 +1,20 @@
 /* @odoo-module */
 import publicWidget from "@web/legacy/js/public/public_widget";
 import { jsonrpc } from "@web/core/network/rpc_service";
+import { loadJS } from "@web/core/assets";
+
+// pdf.js used to be a CDN file in every portal page; it is now a pinned copy in
+// cyllo_base, loaded only when a PDF is uploaded (same paths as the backend loader,
+// cyllo_base/static/src/js/cyllo_libs.js, which is not part of the frontend bundle).
+const PDFJS_DIR = "/cyllo_base/static/lib/pdfjs-3.11.174";
+function loadPdfJs() {
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        return Promise.resolve();
+    }
+    return loadJS(`${PDFJS_DIR}/pdf.min.js`).then(() => {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_DIR}/pdf.worker.min.js`;
+    });
+}
 
 publicWidget.registry.DocumentPortal = publicWidget.Widget.extend({
     selector: 'div[id="document_portal"]',
@@ -63,9 +77,9 @@ publicWidget.registry.DocumentPortal = publicWidget.Widget.extend({
                 var fileContent = event.target.result;
                 var base64String = btoa(fileContent);
                 if (file_name.endsWith('.pdf')){
-                    pdfjsLib.getDocument({
+                    loadPdfJs().then(() => pdfjsLib.getDocument({
                         data: fileContent
-                    }).promise.then((pdf) => {
+                    }).promise).then((pdf) => {
                         pdf.getPage(1).then((page) => {
                             var viewport = page.getViewport({ scale: 1.0 });
                             var canvas = document.createElement('canvas');

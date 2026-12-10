@@ -25,9 +25,6 @@
                 <i t-if="state.isSidebarOn" class="ri-edit-box-line cy-menu_cust handle-drag d-flex justify-content-center align-items-center" style="position: relative;" t-on-click="(e) => this.ParentMenuCust(e, app)"/>
             </div>
         </xpath>
-        <xpath expr="//nav" position="attributes">
-            <attribute name="t-attf-style">width: {{ state.isSidebarOn ? '14%' : '16%'}};</attribute>
-        </xpath>
         <xpath expr="//ul[hasclass('cy-submenu-lists')]/li[hasclass('mb-1')]" position="attributes">
             <attribute name="class" remove="mb-1" separator=" "/>
         </xpath>
@@ -66,7 +63,7 @@
                                 <span t-esc="menu.name" t-on-contextmenu="studioOpenContextMenu" data-bs-toggle="tooltip" t-att-title="menu.name"/>
                             </div>
                             <div class="studio-context-menu" data-bs-toggle="tooltip" title="Edit Menu">
-                                <div t-if="name != 'Recent'" t-att-value="ParentMenu" t-on-click.stop="(e) => this.ParentMenuCust(e, menu)">
+                                <div t-att-value="ParentMenu" t-on-click.stop="(e) => this.ParentMenuCust(e, menu)">
                                     <i class="ri-pencil-line cy-menu_cust handle-drag text-end"/>
                                 </div>
                             </div>
@@ -92,7 +89,7 @@
         <xpath expr="//a[hasclass('cy-accordian')]" position="replace">
             <div class="menu-draggable" t-att-menu_id="menu.id">
                 <div class="sidebar_container_list" t-on-contextmenu="studioOpenContextMenu" t-attf-style="background-image: {{ParentMenu and (ParentMenu.active and 'none' or 'repeating-linear-gradient(45deg, #FFFFFF10, #FFFFFF10 5px, #00000010 5px, #00000010 10px)') or 'none'}};">
-                    <a class="nav-link d-flex align-items-center gap-2 cy-sidebar-nav position-relative w-100 justify-content-between cy-accordian collapsed" type="button" data-bs-toggle="collapse" t-attf-class="{{menuId == 'recent_apps' ? 'menuId w-100 mb-1' : 'menuId'}}" t-att-data-bs-target="'#app'+menuId" t-attf-id="main_menu{{menu.id}}" t-attf-data-id="{{actionID}}">
+                    <a class="nav-link d-flex align-items-center gap-2 cy-sidebar-nav position-relative w-100 justify-content-between cy-accordian collapsed" type="button" data-bs-toggle="collapse" t-att-data-bs-target="'#app'+menuId" t-attf-id="main_menu{{menu.id}}" t-attf-data-id="{{actionID}}">
                         <div class="draggableDiv">
                             <t t-if="isParent">
                                 <svg xmlns="http://www.w3.org/2000/svg" version="1.1"
@@ -108,7 +105,7 @@
                             <span t-esc="name" t-on-contextmenu="studioOpenContextMenu" data-bs-toggle="tooltip" t-att-title="name"/>
                         </div>
                         <div class="studio-context-menu" data-bs-toggle="tooltip" title="Edit Menu">
-                            <div t-if="name != 'Recent'" t-att-value="ParentMenu" t-on-click="(e) => this.ParentMenuCust(e, ParentMenu)">
+                            <div t-att-value="ParentMenu" t-on-click.stop="(e) => this.ParentMenuCust(e, ParentMenu)">
                                 <i class="ri-pencil-line cy-menu_cust handle-drag text-end"/>
                             </div>
                         </div>
@@ -127,17 +124,14 @@
         </xpath>
         <xpath expr="//ul/t[@t-if='menuChildren']/t[@t-foreach='menuChildren']/t[@t-if='ch_menu.childrenTree &amp;&amp; ch_menu.childrenTree.length']/t[@t-call='cyllo_studio.Accordian']" position="inside">
             <t t-set="ParentMenu" t-value="ch_menu"/>
-            <t t-set="isParent" t-value="false"/>
+            <t t-set="isParent" t-value="true"/>
         </xpath>
         <xpath expr="//ul/t[@t-if='menuChildren']/t[@t-foreach='menuChildren']/t[@t-else='']/li" position="replace">
-            <li class="nav-item" t-on-contextmenu="studioOpenContextMenu" t-on-click.prevent="() => this.accordianMenuClick(ch_menu)" t-attf-id="menu{{ch_menu.id}}" t-att-class="state.currentSelectedMenu == ch_menu.id ? 'cy_active_menu': ''" t-attf-style="background-image: {{(ch_menu.active and ParentMenu) and 'none' or 'repeating-linear-gradient(45deg, #ffffff10, #ffffff10 5px, #00000010 5px, #00000000 10px)'}};">
+            <li class="nav-item" t-on-contextmenu="studioOpenContextMenu" t-on-click.prevent="() => this.accordianMenuClick(ch_menu)" t-attf-id="menu{{ch_menu.id}}" t-att-menu_id="ch_menu.id" t-att-class="state.currentSelectedMenu == ch_menu.id ? 'cy_active_menu': ''" t-attf-style="background-image: {{(ch_menu.active and ParentMenu) and 'none' or 'repeating-linear-gradient(45deg, #ffffff10, #ffffff10 5px, #00000010 5px, #00000000 10px)'}};">
                 <a class="nav-link d-flex align-items-center gap-2 cy-sidebar-nav w-100">
+                    <i class="ri-drag-move-line cy-submenu-grip handle-drag" title="Drag to reorder"/>
                     <span t-esc="ch_menu.name" t-on-contextmenu="studioOpenContextMenu" data-bs-toggle="tooltip" t-att-title="ch_menu.name"/>
-                    <t t-if="pin">
-                        <t t-if="state.pinnedMenu.map(res => res['app_id']).includes(ch_menu.id)">
-                            <i class="ri-pushpin-line"/>
-                        </t>
-                    </t>
+
                     <div class="studio-context-submenu studio-context-menu" data-bs-toggle="tooltip" title="Edit Menu">
                         <div t-on-click.stop="() => this.ChildMenuCust(ch_menu, ParentMenu, menuChildren)">
                             <i class="ri-pencil-line cy-menu_cust handle-drag text-end"/>

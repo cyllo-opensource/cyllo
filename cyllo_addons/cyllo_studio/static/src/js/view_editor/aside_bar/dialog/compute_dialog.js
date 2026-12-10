@@ -26,8 +26,11 @@ export class ComputeDialog extends Component {
         this.state = useState({
             deps: this.props.dependencies || "",
             code: this.props.code || "",
+            error: "",
+            checking: false,
         });
         this.notification = useService("effect");
+        this.rpc = useService("rpc");
 
         this.popover = usePopover(ModelFieldSelectorPopover, {
             popoverClass: "o_model_field_selector_popover",
@@ -63,11 +66,11 @@ export class ComputeDialog extends Component {
     onComputeCodeChange(value) {
         this.state.code = value;
         this.state.edited=true
-
+        this.state.error = "";
     }
 
 
-    confirm() {
+    async confirm() {
         const deps = (this.state.deps || "").trim();
         const code = (this.state.code || "").trim();
         if (!deps && !code) {
@@ -89,6 +92,35 @@ export class ComputeDialog extends Component {
             });
             return;
         }
+        this.state.checking = true;
+        let result;
+        try {
+            result = await this.rpc("/cyllo_studio/validate_compute_code", {
+                code,
+                field_name: this.props.fieldName || null,
+                model: this.props.resModel || null,
+                depends: deps,
+            });
+        } catch (error) {
+            // Never block on a validator that is itself broken.
+            console.error("Compute validation failed to run:", error);
+            result = { valid: true };
+        } finally {
+            this.state.checking = false;
+        }
+
+        if (result && !result.valid) {
+            this.state.error = result.error || "Invalid compute code.";
+            this.notification.add({
+                title: _t("Invalid Compute Code"),
+                message: "Compute code was not saved",
+                description: this.state.error,
+                type: "notification_panel",
+                notificationType: "warning",
+            });
+            return;
+        }
+
         this.props.onConfirm({
             deps,
             code,

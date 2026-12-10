@@ -66,6 +66,8 @@ class UserProfile(models.Model):
         for group in current_group_ids:
             commands.append(fields.Command.link(group.id))
         res.user_ids.write({"groups_id": commands})
+        # profile membership drives the (cached) menu blacklist
+        self.env.registry.clear_cache()
         return res
 
     def write(self, vals):
@@ -101,6 +103,9 @@ class UserProfile(models.Model):
                     commands.append(fields.Command.unlink(group.id))
             if commands:
                 self.user_ids.write({"groups_id": commands})
+        if 'user_ids' in vals:
+            # profile membership drives the (cached) menu blacklist
+            self.env.registry.clear_cache()
         return res
 
     def unlink(self):
@@ -110,7 +115,9 @@ class UserProfile(models.Model):
         for group in current_group_ids:
             commands.append(fields.Command.unlink(group.id))
         self.user_ids.write({"groups_id": commands})
-        return super().unlink()
+        res = super().unlink()
+        self.env.registry.clear_cache()
+        return res
 
     @api.depends('group_ids')
     def _compute_accesses_count(self):

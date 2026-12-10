@@ -45,7 +45,7 @@
     },
     'assets': {
         'web.assets_backend': [
-            'https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.0.1/dist/twilio.min.js',
+            'cyllo_twilio_voice_call/static/src/js/twilio_sdk.js',
             'cyllo_twilio_voice_call/static/src/xml/twilio_systray_icon.xml',
             'cyllo_twilio_voice_call/static/src/xml/outgoing_call_templates.xml',
             'cyllo_twilio_voice_call/static/src/xml/contact_tab.xml',

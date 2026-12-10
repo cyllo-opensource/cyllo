@@ -1368,12 +1368,13 @@ export class FieldProperties extends Component {
             if (errName === 'odoo.exceptions.AccessError') {
                 throw error;
             }
+            const isUserError = errName === "odoo.exceptions.UserError";
             this.notification.add({
-                title: _t("Error"),
+                title: isUserError ? _t("Invalid Field Configuration") : _t("Error"),
                 message: "Failed to save the field",
-                description: error.message || "An unexpected error occurred",
+                description: error?.data?.message || error.message || "An unexpected error occurred",
                 type: "notification_panel",
-                notificationType: "danger",
+                notificationType: isUserError ? "warning" : "danger",
             });
         } finally {
             this.env.services.ui.unblock();
@@ -1499,6 +1500,7 @@ export class FieldProperties extends Component {
         this.dialogService.add(ComputeDialog, {
             title: "Computed Field Configuration",
             resModel: this.props.model,
+            fieldName: this.props.name,
             dependencies: this.state.compute_dependencies || "",
             code: this.state.compute_code || "",
             onConfirm: ({ deps, code, disableCompute }) => {

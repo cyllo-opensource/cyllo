@@ -37,7 +37,7 @@
     'website': "https://www.cyllo.com",
     'depends': ['cyllo_analytics', 'sale_management', 'stock', 'cyllo_ai'],
     "external_dependencies": {
-        'python': ['pandas', 'scikit-learn', 'prophet', 'statsmodels', 'shap', 'xgboost', 'lightgbm']
+        'python': ['pandas', 'scikit-learn', 'prophet', 'statsmodels']
     },
     'icon': '/cyllo_sale_analytics/static/description/cyllo_sale_analytics.svg',
     'data': [

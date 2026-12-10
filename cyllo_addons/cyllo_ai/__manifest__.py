@@ -46,7 +46,6 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://unpkg.com/lottie-web/build/player/lottie.min.js',
             'cyllo_ai/static/src/lib/marked/marked.min.js',
             'cyllo_ai/static/src/chat_sidebar/chat_sidebar.js',
             'cyllo_ai/static/src/chat_sidebar/chat_sidebar.xml',

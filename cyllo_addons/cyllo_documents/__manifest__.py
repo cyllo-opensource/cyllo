@@ -74,7 +74,6 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://cdn.jsdelivr.net/npm/pdfjs-dist/build/pdf.min.js',
             'cyllo_documents/static/src/css/kanban.css',
             'cyllo_documents/static/src/css/style.css',
             'cyllo_documents/static/src/js/document_preview_action.js',
@@ -85,7 +84,6 @@
             'cyllo_documents/static/src/view/list_view/*',
         ],
         'web.assets_frontend': [
-            'https://cdn.jsdelivr.net/npm/pdfjs-dist/build/pdf.min.js',
             'cyllo_documents/static/src/js/my_portal.js',
             'cyllo_documents/static/src/js/portal_document_request.js',
             'cyllo_documents/static/src/js/document_request_portal.js',

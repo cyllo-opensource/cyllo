@@ -44,8 +44,6 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.9.6/lottie.min.js',
-            'https://unpkg.com/blockly/blockly.min.js',
             'cyllo_workflow_automation/static/src/xml/*.xml',
             'cyllo_workflow_automation/static/src/css/style.scss',
             'cyllo_workflow_automation/static/src/css/condition.scss',

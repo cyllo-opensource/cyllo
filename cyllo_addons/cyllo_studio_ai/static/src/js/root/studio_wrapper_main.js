@@ -35,5 +35,4 @@ patch(StudioWrapperMain.prototype,{
     },
 
 })
-StudioWrapperMain.template = "cyllo_studio_ai.StudioWrapperMain"
 

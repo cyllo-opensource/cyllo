@@ -4,6 +4,12 @@ import { Component, onWillStart, useState, useRef } from  "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { BlockUI } from "@web/core/ui/block_ui";
 import { download } from "@web/core/network/download";
+import { loadJS } from "@web/core/assets";
+
+// Google Charts' loader fetches the rest of the library from Google by design, so it
+// cannot be bundled. It used to be loaded on every backend page; it is now loaded
+// the first time a graph is opened here.
+const GOOGLE_CHARTS_LOADER = "https://www.gstatic.com/charts/loader.js";
 
 /**
  * FlowAnalysis Component
@@ -135,9 +141,12 @@ class FlowAnalysis extends Component {
      * Toggle the view mode to "Graph" for a specific content item.
      * @param {number} content_id - The ID of the content item.
      */
-    toggleGraphView(content_id) {
+    async toggleGraphView(content_id) {
         this.state.contentViews[content_id] = 'graph';
         $(this.root.el.querySelector(`#input_table-${content_id}`)).addClass('d-none');
+        if (!(window.google && window.google.charts)) {
+            await loadJS(GOOGLE_CHARTS_LOADER);
+        }
         google.charts.load('current', { 'packages': ['corechart'] });
         const drawChart = (content, dataArray) => {
             const data = google.visualization.arrayToDataTable(dataArray);

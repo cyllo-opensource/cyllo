@@ -15,7 +15,7 @@ export class StackItem {
             props.data, props.dimension, props.measures,
             props.name, props.type, props.dimension_axis, params
         );
-        this.options = await this.maker.makeGraphOptions();
+        this.options = await this.maker.makeGraphOptionsAsync();
         this.theme = theme;
         this.params = params;
         // element is .grid-stack-item-content — already absolutely positioned

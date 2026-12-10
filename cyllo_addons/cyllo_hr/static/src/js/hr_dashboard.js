@@ -3,6 +3,7 @@
 import { registry } from '@web/core/registry';
 import { Component, useState, onWillStart, onMounted, onWillUnmount } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { loadCylloLibs } from "@cyllo_base/js/cyllo_libs";
 
 // Olive shades (dark -> light) used by the bar/pie mockup design
 const CY_OLIVE_SHADES = ['#48521b', '#5c6a1e', '#7e8c2f', '#9ea700', '#a9b85a', '#c9d49a', '#e2e8c2'];
@@ -82,7 +83,9 @@ export class HrDashboard extends Component {
 		this.charts = {};
 
 		onWillStart(async () => {
-			await this.loadDashboardData();
+			// Chart.js used to come from other modules' CDN copies on every page;
+			// load it here, alongside the data.
+			await Promise.all([this.loadDashboardData(), loadCylloLibs("chartjs")]);
 		});
 
 		onMounted(() => {

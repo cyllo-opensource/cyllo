@@ -1,6 +1,7 @@
 /** @odoo-module **/
 import { worldMapChart } from "./charts/world_map";
 import { loadingChart } from "./charts/loadingChart"
+import { loadAnalyticsLibs } from "./analytics_libs";
 import { _t } from "@web/core/l10n/translation";
 
 export const NO_COLOR_MAPPING_TYPES = ['kpi', 'gauge', 'radar', 'map', 'table', 'pictorialBar', 'funnel', 'heatmap'];
@@ -1228,6 +1229,28 @@ export class ChartMaker {
     regenGraphOptions(params) {
         this.params = { ...this.params, ...params };
         return this.makeGraphOptions()
+    }
+
+    /**
+     * Load the libraries this chart type needs. echarts-stat used to be a CDN file
+     * on every page; it is only needed by the regression chart.
+     */
+    async ensureLibs() {
+        if (this.type === 'regressionLineScatter') {
+            await loadAnalyticsLibs('ecstat');
+        }
+    }
+
+    /** makeGraphOptions() after loading the libraries the chart type needs. */
+    async makeGraphOptionsAsync() {
+        await this.ensureLibs();
+        return this.makeGraphOptions();
+    }
+
+    /** regenGraphOptions() after loading the libraries the chart type needs. */
+    async regenGraphOptionsAsync(params) {
+        await this.ensureLibs();
+        return this.regenGraphOptions(params);
     }
 }
 

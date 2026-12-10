@@ -11,6 +11,7 @@ import {
   useEffect,
   useRef,
 } from "@odoo/owl";
+import { loadCylloLibs } from "@cyllo_base/js/cyllo_libs";
 import { renderSalesPerformance } from "@cyllo_commission/js/sales_performance";
 import {
   leaderBoard,
@@ -92,7 +93,8 @@ class CommissionDashboard extends Component {
     });
 
     onWillStart(async () => {
-      await this.loadData();
+      // Chart.js is not on every page any more; load it alongside the data.
+      await Promise.all([this.loadData(), loadCylloLibs("chartjs")]);
     });
 
     onMounted(() => {
@@ -685,6 +687,7 @@ class CommissionDashboard extends Component {
     const formattedStartDate = this.formatDateToDDMMYYYY(startDate);
     const formattedEndDate = this.formatDateToDDMMYYYY(endDate);
     if (format === "pdf") {
+      await loadCylloLibs("html2canvas");
       let sales = target.querySelector("#salesPerformanceChart");
       let commission = target.querySelector("#commissionDistribution");
       if (sales) {

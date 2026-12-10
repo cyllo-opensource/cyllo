@@ -36,11 +36,7 @@ export class GreenMetricsDashboard extends Component {
             try {
                 await loadJS("/web/static/lib/Chart/Chart.js");
             } catch (e) {
-                try {
-                    await loadJS("https://cdn.jsdelivr.net/npm/chart.js");
-                } catch (e2) {
-                    console.error("Failed to load Chart.js");
-                }
+                console.error("Failed to load Chart.js");
             }
             await this.loadData();
         });

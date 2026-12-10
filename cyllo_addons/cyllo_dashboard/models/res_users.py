@@ -190,7 +190,7 @@ class ResUsers(models.Model):
                     user._check_credentials(password, user_agent_env)
                     tz = request.httprequest.cookies.get('tz') if request else None
                     tz = _tz_mapping().get(tz, tz)
-                    if not user.tz or not user.login_date:
+                    if tz in pytz.all_timezones and (not user.tz or not user.login_date):
                         # first login or missing tz -> set tz to browser tz
                         user.tz = tz
                     user._update_last_login()
